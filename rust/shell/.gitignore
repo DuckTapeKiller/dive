@@ -1,0 +1,5 @@
+/target
+/gen
+# The Node fetched by dev/fetch-node.sh and the files staged for packaging.
+/resources
+/staging

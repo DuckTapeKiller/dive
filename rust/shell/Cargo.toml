@@ -1,0 +1,47 @@
+[package]
+name = "dive-shell"
+version = "0.1.0"
+description = "Dive's desktop shell: the window, the local server's start-up, downloads and external links."
+edition = "2021"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "dive-shell"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+tauri = { version = "2.13", features = ["devtools"] }
+tauri-plugin-single-instance = "2.5"
+tauri-plugin-opener = "2.7"
+tauri-plugin-dialog = "2.9"
+serde_json = "1"
+
+[target.'cfg(unix)'.dependencies]
+signal-hook = "0.3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+# Only for the `selfcheck` feature: a picture of the page from the web view.
+objc2 = { version = "0.6", optional = true }
+block2 = { version = "0.6", optional = true }
+objc2-foundation = { version = "0.3", optional = true, features = ["NSData", "NSDictionary", "NSError", "NSString"] }
+objc2-app-kit = { version = "0.3", optional = true, features = ["NSImage", "NSImageRep", "NSBitmapImageRep"] }
+objc2-web-kit = { version = "0.3", optional = true, features = ["WKWebView", "WKSnapshotConfiguration", "block2", "objc2-app-kit"] }
+
+[features]
+# What Tauri's own `tauri build` turns on. Without it Tauri treats the build as a
+# development one and writes the folder it was built in into the binary.
+custom-protocol = ["tauri/custom-protocol"]
+# A development aid: the shell reports on its own window and page. See
+# src/selfcheck.rs. Never part of a released build.
+selfcheck = ["dep:objc2", "dep:block2", "dep:objc2-foundation", "dep:objc2-app-kit", "dep:objc2-web-kit"]
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+opt-level = "s"
