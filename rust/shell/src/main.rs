@@ -18,6 +18,7 @@ mod downloads;
 #[cfg(target_os = "macos")]
 mod launch_agent;
 mod paths;
+mod render;
 #[cfg(target_os = "macos")]
 mod runtime_sync;
 #[cfg(feature = "selfcheck")]
@@ -192,13 +193,15 @@ fn start(app: AppHandle) {
 }
 
 fn main() {
+    let context = tauri::generate_context!();
+
     // `--render-page` is the server asking for one web page to be rendered
-    // (see skills/render-page.js). It must be answered before anything below
-    // runs: no single-instance lock, no LaunchAgent, no window. This shell has
-    // no render mode yet and does not tell the server it has one, so this
-    // answer is only for a caller that asks anyway.
+    // (see render/mod.rs). It hands over before anything below runs: no
+    // single-instance lock (it would quit, or wake the open window), no
+    // LaunchAgent (it would be rewritten and the live server restarted), no
+    // main window. It is a separate, short-lived process and nothing else.
     if std::env::args().any(|arg| arg == "--render-page") {
-        println!(r#"{{"ok":false,"error":"This build of Dive cannot render pages yet."}}"#);
+        render::run(context);
         return;
     }
 
@@ -220,7 +223,7 @@ fn main() {
             std::thread::spawn(move || start(handle));
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("the shell could not start");
 
     app.run(|app, event| {

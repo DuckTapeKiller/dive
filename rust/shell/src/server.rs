@@ -206,10 +206,27 @@ pub fn wait_for_server(port: u16, timeout: Duration) -> bool {
 }
 
 /// What the server needs to know to ask this shell to render a page (see
-/// skills/render-page.js). Empty until the shell has a render mode: without
-/// these the server reports rendering as unavailable and carries on.
+/// skills/render-page.js): the program to start and its arguments. The names
+/// are the ones the server already reads.
 fn render_env() -> Vec<(String, String)> {
-    Vec::new()
+    // Only macOS has a render mode so far (see render/mod.rs).
+    if !cfg!(target_os = "macos") {
+        return Vec::new();
+    }
+    let Ok(program) = std::env::current_exe() else {
+        // Without these the server reports rendering as unavailable.
+        return Vec::new();
+    };
+    vec![
+        (
+            "DIVE_ELECTRON_BINARY".to_string(),
+            program.to_string_lossy().into_owned(),
+        ),
+        (
+            "DIVE_RENDER_ARGS".to_string(),
+            r#"["--render-page"]"#.to_string(),
+        ),
+    ]
 }
 
 fn start_child(node: &Path, app_root: &Path, port: u16) -> std::io::Result<Child> {

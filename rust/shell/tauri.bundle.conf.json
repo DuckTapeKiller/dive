@@ -2,7 +2,9 @@
   "mainBinaryName": "Dive",
   "bundle": {
     "active": true,
-    "targets": ["app"],
+    "targets": [
+      "app"
+    ],
     "category": "Productivity",
     "resources": {
       "staging/": "app/"
@@ -13,6 +15,9 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "../../assets/icons/icon.ico"
-    ]
+    ],
+    "macOS": {
+      "minimumSystemVersion": "14.0"
+    }
   }
 }
