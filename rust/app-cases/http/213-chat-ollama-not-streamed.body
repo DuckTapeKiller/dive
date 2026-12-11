@@ -1,0 +1,1 @@
+{"error":"Ollama parse error: {\"message\":{\"content\":\"Hel\"},\"done\":false}\n{\"message\":{\"content\":\"lo \"},\"done\":false}\n{\"message\":{\"content\":\"there\"},\"done\":false}\n{\"message\":{\"content\":\"\"},\"done\":true}\n"}

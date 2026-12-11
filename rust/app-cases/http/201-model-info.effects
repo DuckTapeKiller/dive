@@ -1,0 +1,4 @@
+http POST http://sink/api/show
+content-type: application/json
+
+{"name":"fake-model"}

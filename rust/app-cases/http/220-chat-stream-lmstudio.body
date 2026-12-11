@@ -1,0 +1,5 @@
+{"type":"delta","delta":"Hel","response":"Hel"}
+{"type":"delta","delta":"lo ","response":"Hello "}
+{"type":"delta","delta":"there","response":"Hello there"}
+{"type":"delta","delta":"","response":"Hello there"}
+{"type":"done","response":"Hello there","usage":null,"model":"fake-model"}

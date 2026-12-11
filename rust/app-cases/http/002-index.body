@@ -1,0 +1,4142 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-mode="llamacpp" data-palette="carbon">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dive</title>
+    <!-- Markdown Parser and Sanitiser -->
+    <script [..] src="/vendor/marked.umd.js"></script>
+    <script [..] src="/vendor/purify.min.js"></script>
+    <script [..] src="/vendor/highlight.min.js"></script>
+    <link rel="stylesheet" href="/fonts/pi-font-faces.css" />
+    <link rel="stylesheet" href="/assets/css/app.css" />
+  </head>
+  <body>
+    <div id="windowDragBar" aria-hidden="true"></div>
+    <div id="topbar">
+      <div class="toggle">
+        <button
+          id="btnLlamaCpp"
+          class="active"
+          title="llama.cpp"
+          aria-label="llama.cpp mode"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="mode-icon-llamacpp"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              d="M11.264 2.205A4 4 0 0 0 6.42 4.211l-4 8a4 4 0 0 0 1.359 5.117l6 4a4 4 0 0 0 4.438 0l6-4a4 4 0 0 0 1.576-4.592l-2-6a4 4 0 0 0-2.53-2.53z"
+            />
+            <path d="M11.99 22 14 12l7.822 3.184" />
+            <path d="M14 12 8.47 2.302" />
+          </svg>
+        </button>
+        <button id="btnPi" title="Pi" aria-label="Pi mode">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-pi-icon lucide-pi"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <line x1="9" x2="9" y1="4" y2="20" />
+            <path d="M4 7c0-1.7 1.3-3 3-3h13" />
+            <path d="M18 20c-1.7 0-3-1.3-3-3V4" />
+          </svg>
+        </button>
+        <button id="btnCloud" title="Cloud" aria-label="Cloud mode">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-cloud-drizzle-icon lucide-cloud-drizzle"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"
+            />
+            <path d="M8 19v1" />
+            <path d="M8 14v1" />
+            <path d="M16 19v1" />
+            <path d="M16 14v1" />
+            <path d="M12 21v1" />
+            <path d="M12 16v1" />
+          </svg>
+        </button>
+        <button id="btnLmStudio" title="LM Studio" aria-label="LM Studio mode">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            fill-rule="evenodd"
+            class="mode-icon-lmstudio"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              d="M2.84 2a1.273 1.273 0 100 2.547h14.107a1.273 1.273 0 100-2.547H2.84zM7.935 5.33a1.273 1.273 0 000 2.548H22.04a1.274 1.274 0 000-2.547H7.935zM3.624 9.935c0-.704.57-1.274 1.274-1.274h14.106a1.274 1.274 0 010 2.547H4.898c-.703 0-1.274-.57-1.274-1.273zM1.273 12.188a1.273 1.273 0 100 2.547H15.38a1.274 1.274 0 000-2.547H1.273zM3.624 16.792c0-.704.57-1.274 1.274-1.274h14.106a1.273 1.273 0 110 2.547H4.898c-.703 0-1.274-.57-1.274-1.273zM13.029 18.849a1.273 1.273 0 100 2.547h9.698a1.273 1.273 0 100-2.547h-9.698z"
+              fill-opacity=".3"
+            />
+            <path
+              d="M2.84 2a1.273 1.273 0 100 2.547h10.287a1.274 1.274 0 000-2.547H2.84zM7.935 5.33a1.273 1.273 0 000 2.548H18.22a1.274 1.274 0 000-2.547H7.935zM3.624 9.935c0-.704.57-1.274 1.274-1.274h10.286a1.273 1.273 0 010 2.547H4.898c-.703 0-1.274-.57-1.274-1.273zM1.273 12.188a1.273 1.273 0 100 2.547H11.56a1.274 1.274 0 000-2.547H1.273zM3.624 16.792c0-.704.57-1.274 1.274-1.274h10.286a1.273 1.273 0 110 2.547H4.898c-.703 0-1.274-.57-1.274-1.273zM13.029 18.849a1.273 1.273 0 100 2.547h5.78a1.273 1.273 0 100-2.547h-5.78z"
+            />
+          </svg>
+        </button>
+        <button id="btnOllama" title="Ollama" aria-label="Ollama mode">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 640 640"
+            class="mode-icon-ollama"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              d="M0 0 C21.66150227 14.65426525 30.52976894 42.50453797 35.5390625 66.9140625 C36.67113047 72.89978717 37.31095315 78.84024284 37.4375 84.9375 C38.31148437 84.50179687 39.18546875 84.06609375 40.0859375 83.6171875 C72.3029905 67.87769431 109.38121196 63.03368191 143.88671875 74.36328125 C150.5147771 76.66621251 156.84045622 79.37406386 162.8359375 83.0546875 C164.42462831 84.09841283 164.42462831 84.09841283 166.4375 83.9375 C166.52725098 83.30996826 166.61700195 82.68243652 166.70947266 82.03588867 C170.96779877 52.92495319 178.62755086 21.54139053 202.4375 1.9375 C210.12127864 -3.00623618 219.20219752 -6.30213792 228.4375 -5.0625 C236.83190239 -3.18760809 243.64969028 -0.3265157 250.4375 4.9375 C251.9534375 6.0203125 251.9534375 6.0203125 253.5 7.125 C273.98042616 25.00294107 279.15420025 57.0017799 281.08984375 82.5859375 C282.47303467 104.73821764 281.40286618 126.85849275 279.4375 148.9375 C280.05085205 149.23011719 280.6642041 149.52273437 281.29614258 149.82421875 C301.60199491 160.38113206 315.09924109 187.2259388 321.90283203 208.14379883 C332.23781793 241.6472892 332.39542338 279.78121174 315.75 311.3125 C314.19210491 314.08447885 312.75170485 316.57543613 310.66796875 318.9765625 C309.19771905 320.89712751 309.19771905 320.89712751 309.5859375 323.375 C310.49535917 326.11160833 311.66006877 328.41762357 313.0625 330.9375 C319.89246002 344.28472308 324.17829282 359.1483822 326.4375 373.9375 C326.62054687 375.12988281 326.80359375 376.32226562 326.9921875 377.55078125 C328.94106578 393.80893848 328.29733223 411.01793198 324.4375 426.9375 C324.26009277 427.69450195 324.08268555 428.45150391 323.89990234 429.23144531 C321.85914794 437.63332987 319.46888935 445.37577377 315.09765625 452.8828125 C307.79898477 464.84550313 307.79898477 464.84550313 307.3046875 478.34765625 C308.92179175 483.69669736 311.07777787 488.80289994 313.27392578 493.93603516 C315.09731557 498.63950851 316.02163205 503.41725358 316.875 508.375 C317.02517578 509.19645508 317.17535156 510.01791016 317.33007812 510.86425781 C320.59238822 529.5421318 324.56890792 559.39940824 313.4375 575.9375 C309.38390922 579.88715256 305.68943894 581.72898713 300.0625 582.25 C294.62402141 581.78116564 290.90340392 580.13687593 286.6875 576.6875 C282.23370603 571.24397403 281.16332188 567.92475206 281.84375 561.015625 C284.36360522 532.09978243 280.74979117 506.63251672 269.4375 479.9375 C267.1001616 474.40806839 266.20346032 470.04371395 268.46484375 464.3515625 C270.37176654 460.49545825 272.43842556 456.73906551 274.52441406 452.97753906 C279.95118616 443.15168692 284.39970378 433.80208885 287.4375 422.9375 C287.75589844 421.926875 288.07429688 420.91625 288.40234375 419.875 C296.95618824 388.34008945 286.64155368 358.22200228 271.4375 330.9375 C270.78007813 329.79861328 270.78007813 329.79861328 270.109375 328.63671875 C267.56193901 324.01724856 266.45968668 320.20739918 267.4375 314.9375 C268.97626152 309.7199775 271.54790592 306.68278023 275.75 303.3125 C285.93127523 294.77498914 290.25945548 279.78850387 291.4375 266.9375 C292.06543976 252.79915756 292.42709617 238.62069327 288.4375 224.9375 C287.90962891 223.06964844 287.90962891 223.06964844 287.37109375 221.1640625 C281.12824093 200.29819217 268.61884877 182.59677321 249.4375 171.9375 C233.38474473 163.33609829 216.69174329 161.78742671 198.81640625 161.5078125 C191.43213003 161.30340347 186.36812295 160.86812295 180.9375 155.4375 C178.84455073 152.750338 177.31840466 149.89319048 175.75 146.875 C166.09935794 128.71199674 151.24413687 115.57065576 131.6875 109.0625 C129.27803536 108.33004248 126.86193526 107.61876907 124.4375 106.9375 C123.62410156 106.69128906 122.81070313 106.44507813 121.97265625 106.19140625 C99.26748981 100.40537965 72.81909362 106.88866313 52.9609375 118.30859375 C48.49824435 121.18931053 44.43517875 124.44724531 40.4375 127.9375 C39.79941406 128.48019531 39.16132813 129.02289063 38.50390625 129.58203125 C32.01926659 135.51785954 27.95171141 143.38156306 24.5 151.375 C22.36875784 155.78446654 18.85405239 158.02119329 14.4375 159.9375 C10.79870149 160.92181722 7.22003964 161.08910204 3.4621582 161.22753906 C-23.42974068 162.23198049 -48.43059812 169.29977801 -67.5625 188.9375 C-68.15417969 189.52015625 -68.74585938 190.1028125 -69.35546875 190.703125 C-86.2977853 208.69014204 -89.39986019 233.79924033 -88.9140625 257.33984375 C-88.2055884 275.11540792 -82.83316295 292.62764141 -70.8125 306.0625 C-67.35015227 310.48661098 -66.44840941 314.08884568 -66.79296875 319.671875 C-67.42558451 324.1990315 -69.16383402 327.78821852 -71.25 331.8125 C-86.43920115 362.77772678 -92.11242722 400.68149749 -81.25 433.9375 C-77.65173917 443.91839015 -72.61805657 452.21326587 -66.19921875 460.625 C-63.05363137 465.06936212 -62.87309844 469.67409352 -63.5625 474.9375 C-64.99823897 479.50028579 -66.87197727 483.85395127 -68.75 488.25 C-74.82441947 502.91778407 -80.67686772 518.72333264 -80.6953125 534.81640625 C-80.69660156 535.90244141 -80.69789063 536.98847656 -80.69921875 538.10742188 C-80.69341797 539.78674805 -80.69341797 539.78674805 -80.6875 541.5 C-80.69136719 542.62341797 -80.69523437 543.74683594 -80.69921875 544.90429688 C-80.69728516 546.53141602 -80.69728516 546.53141602 -80.6953125 548.19140625 C-80.69362061 549.66589233 -80.69362061 549.66589233 -80.69189453 551.17016602 C-80.5658296 553.86629052 -80.12843214 556.30378047 -79.5625 558.9375 C-79.03934245 565.32002213 -79.9228903 569.60256721 -83.5625 574.9375 C-87.45812974 578.83312974 -91.37665148 580.89072572 -96.95703125 580.97265625 C-102.51183763 580.63120638 -106.27203423 579.71719604 -110.5625 575.9375 C-121.14800342 561.93082627 -118.90760756 538.15281618 -116.83862305 521.63574219 C-114.75694304 507.73786416 -110.87833309 493.482098 -105.27734375 480.59765625 C-103.64836168 476.57395512 -103.06687971 474.16550352 -104.5625 469.9375 C-105.85788507 467.21821943 -107.32000439 464.61508971 -108.8125 462 C-127.61380939 427.55134075 -126.73252726 384.95004295 -116.5625 347.9375 C-111.69759672 331.60186513 -111.69759672 331.60186513 -108.29296875 324.1640625 C-107.34006668 321.25949468 -107.60695052 319.83905437 -108.5625 316.9375 C-109.41527846 315.33981243 -110.27375686 313.74413485 -111.19067383 312.18237305 C-116.78909254 302.63061141 -119.9316232 292.64664082 -122.5625 281.9375 C-122.74184082 281.21256348 -122.92118164 280.48762695 -123.10595703 279.74072266 C-127.75721149 259.91169049 -127.35396468 237.6975758 -122.5625 217.9375 C-122.31306641 216.8861084 -122.31306641 216.8861084 -122.05859375 215.81347656 C-115.44298164 188.84873166 -99.69391395 163.82525614 -76.5625 147.9375 C-75.9025 147.9375 -75.2425 147.9375 -74.5625 147.9375 C-74.69527344 146.95136719 -74.82804687 145.96523437 -74.96484375 144.94921875 C-80.10397563 104.44761849 -82.30031093 51.16029677 -57.625 15.9375 C-43.03889634 -2.70029912 -21.91212934 -12.95780034 0 0 Z M-26.5625 33.9375 C-46.22432284 59.49786969 -42.84803695 101.89901442 -40.5625 131.9375 C-38.81839844 131.53917969 -38.81839844 131.53917969 -37.0390625 131.1328125 C-35.42233254 130.77397399 -33.80510465 130.41737469 -32.1875 130.0625 C-31.33784668 129.87469971 -30.48819336 129.68689941 -29.61279297 129.4934082 C-25.23088018 128.56564033 -20.93755993 127.81460374 -16.46875 127.47265625 C-15.2629126 127.37863525 -15.2629126 127.37863525 -14.03271484 127.28271484 C-12.50346223 127.17987316 -10.97202782 127.10463788 -9.43994141 127.06103516 C-6.52570063 126.86433565 -4.21749411 126.51330341 -1.98339844 124.54931641 C5.88442281 114.47974247 3.18823618 95.68449198 1.9765625 83.65234375 C-0.24223624 65.61735728 -5.29770673 42.44554533 -19.5625 29.9375 C-22.91781027 29.9375 -24.15890968 31.64316379 -26.5625 33.9375 Z M222.1875 32.9375 C205.41754407 50.18935121 201.66108818 79.38357015 201.40136719 102.40917969 C201.37098241 114.75231876 201.37098241 114.75231876 205.4375 125.9375 C207.5859962 126.48956867 207.5859962 126.48956867 210.1015625 126.5625 C211.05216553 126.62775879 212.00276855 126.69301758 212.98217773 126.76025391 C213.99868408 126.81874512 215.01519043 126.87723633 216.0625 126.9375 C225.7213357 127.61894465 234.97664333 128.87780696 244.4375 130.9375 C245.40637895 126.03679767 245.61239233 121.3473128 245.640625 116.375 C245.64763931 115.55471313 245.65465363 114.73442627 245.66188049 113.88928223 C245.67937823 111.23863238 245.6857374 108.58820557 245.6875 105.9375 C245.68817474 105.03555908 245.68884949 104.13361816 245.68954468 103.2043457 C245.902855 66.87600328 245.902855 66.87600328 230.6015625 35 C226.57051291 30.7919547 226.57051291 30.7919547 222.1875 32.9375 Z"
+              fill="currentColor"
+              transform="translate(218.5625,32.0625)"
+            />
+            <path
+              d="M0 0 C1.58249838 1.3519357 3.14508346 2.72750851 4.6875 4.125 C5.51765625 4.86234375 6.3478125 5.5996875 7.203125 6.359375 C19.56605348 17.96384161 28.80004119 33.55124481 29.92578125 50.76953125 C30.38437494 67.91928267 26.85350699 83.14554965 15.3125 96.375 C13.78685405 97.97377609 12.24609585 99.55832852 10.6875 101.125 C9.79998047 102.06472656 9.79998047 102.06472656 8.89453125 103.0234375 C-1.11225492 112.78723328 -15.97282133 117.88046821 -29.3125 121.125 C-29.98458496 121.28871094 -30.65666992 121.45242188 -31.34912109 121.62109375 C-62.1111501 128.64909566 -98.83940485 125.92123396 -126.0625 109.31640625 C-140.85867453 99.33965876 -152.4487689 86.10370204 -156.8046875 68.4296875 C-159.74811497 49.27476722 -155.5501419 33.03993396 -144.28125 17.28515625 C-127.97155844 -3.78152868 -103.52020774 -15.57041914 -77.55859375 -19.43359375 C-50.47792848 -22.62843154 -21.83508471 -16.88807333 0 0 Z M-124.33203125 32.53125 C-131.3960828 41.78278891 -133.25179748 50.65498708 -132.3125 62.125 C-129.78153207 72.46581184 -122.91371432 81.05193813 -114.3125 87.125 C-90.50561073 101.19540588 -59.19887097 103.09497975 -32.5703125 96.38671875 C-19.07390152 92.55878932 -6.68581374 86.57191226 0.6875 74.125 C5.19675234 64.41684496 6.24708901 54.4785802 3.25 44.125 C-2.69573462 28.09462717 -15.68567562 18.5764011 -30.3125 11.125 C-62.49186059 -3.43949031 -101.51490304 6.36222508 -124.33203125 32.53125 Z"
+              fill="currentColor"
+              transform="translate(383.3125,290.875)"
+            />
+            <path
+              d="M0 0 C5.02557011 4.59398489 8.57415064 9.13269363 9.3359375 16.05078125 C9.44096382 24.82047902 8.2811306 29.98972927 2.75 36.75 C-3.88432947 42.17808775 -9.22184999 43.68915913 -17.87890625 43.37890625 C-24.0723223 42.62701469 -28.07818159 40.26316377 -32.3125 35.75 C-36.45082299 30.46151639 -38.59263322 24.87881783 -38.28515625 18.07421875 C-37.3340349 11.15578809 -34.98756148 5.87420781 -30 1 C-20.81009714 -5.44325774 -9.52730312 -6.33389226 0 0 Z"
+              fill="currentColor"
+              transform="translate(218,280)"
+            />
+            <path
+              d="M0 0 C6.12015366 5.69968509 9.34983051 10.92154702 10.02734375 19.2734375 C9.96687342 25.30319303 8.09636741 30.2391675 4.9375 35.3125 C-0.68106882 40.45289275 -6.31984661 43.26916278 -14 43.625 C-21.05369622 43.28047499 -26.78426665 41.12900196 -31.8828125 36.16796875 C-36.71139178 30.25470862 -38.30732447 24.55828763 -37.9375 17 C-36.90985551 9.29857231 -32.73908337 3.9232461 -26.7421875 -0.8125 C-18.69302145 -6.29892709 -7.87152005 -5.24768004 0 0 Z"
+              fill="currentColor"
+              transform="translate(450,280)"
+            />
+            <path
+              d="M0 0 C2.0360882 1.27754554 4.04109119 2.60699818 6 4 C10.02757055 4.39211447 10.02757055 4.39211447 12.75 2 C17.09409581 -0.67328973 18.96500027 -0.71928568 24 0 C27.64184981 2.55704348 28.77792202 4.22272709 30 8.5 C30 12.58464363 29.57248653 13.86478204 27 17 C26.44183594 17.35578125 25.88367188 17.7115625 25.30859375 18.078125 C23.02377197 19.58543957 21.60254774 20.75164944 20 23 C19.30908013 26.43323071 18.88137169 29.68617964 18.70678711 33.17504883 C18.4110789 38.02848273 17.45350623 40.55950133 14 44 C10.79826746 45.60086627 7.47422941 45.49917089 4 45 C1.1899654 43.20636089 -0.50940468 41.98119065 -2 39 C-2 37.17984456 -1.99848828 35.35966561 -1.98632812 33.53955078 C-1.9779707 26.44402698 -1.9779707 26.44402698 -5.03125 20.234375 C-7.27309187 18.3188772 -9.56561919 16.65725155 -12 15 C-13.55024464 11.89951072 -13.28992015 9.42105782 -13 6 C-9.30298192 0.33123894 -6.70067405 -0.5583895 0 0 Z"
+              fill="currentColor"
+              transform="translate(311,324)"
+            />
+          </svg>
+        </button>
+      </div>
+      <select id="topbarPromptSelect" title="Active System Prompt"></select>
+      <span
+        id="modeStatus"
+        class="token-counter mode-status"
+        title="Mode Status"
+        >Ollama</span
+      >
+      <span id="tokenCounter" class="token-counter" title="Token Usage"
+        ><span class="token-counter-percent"></span
+        ><span class="token-counter-tokens"
+          ><span class="token-counter-used">0</span
+          ><span class="token-counter-sep"> / </span
+          ><span class="token-counter-total"></span></span
+      ></span>
+      <input
+        type="file"
+        id="fileInput"
+        multiple
+        accept=".txt,.md,.pdf,.js,.ts,.py,.html,.css,.json,.jpg,.jpeg,.png,.gif,.webp,image/*"
+      />
+      <button
+        id="clearBtn"
+        class="topbar-icon-btn"
+        title="Clear chat"
+        aria-label="Clear chat"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="m16 22-1-4" />
+          <path
+            d="M19 14a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2h-3a1 1 0 0 1-1-1V4a2 2 0 0 0-4 0v5a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2v1a1 1 0 0 0 1 1"
+          />
+          <path
+            d="M19 14H5l-1.973 6.767A1 1 0 0 0 4 22h16a1 1 0 0 0 .973-1.233z"
+          />
+          <path d="m8 22 1-4" />
+        </svg>
+      </button>
+      <!-- Shown only while a tool is waiting on the user, in any mode. The
+           modal opens by itself; this reopens it after a dismissal. -->
+      <button
+        id="piPermissionBtn"
+        style="display: none"
+        title="A tool is waiting for your permission"
+        aria-label="Review pending permission request"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+          />
+        </svg>
+        <span>PERMISSION</span>
+      </button>
+      <button id="themeBtn" title="Toggle light/dark mode">
+        <svg
+          id="iconSun"
+          style="display: none"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2" />
+          <path d="M12 20v2" />
+          <path d="m4.93 4.93 1.41 1.41" />
+          <path d="m17.66 17.66 1.41 1.41" />
+          <path d="M2 12h2" />
+          <path d="M20 12h2" />
+          <path d="m6.34 17.66-1.41 1.41" />
+          <path d="m19.07 4.93-1.41 1.41" />
+        </svg>
+        <svg
+          id="iconMoon"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M18 5h4" />
+          <path d="M20 3v4" />
+          <path
+            d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+          />
+        </svg>
+      </button>
+    </div>
+    <div id="main">
+      <div id="sidePanel">
+        <div id="sidePanelTop">
+          <button
+            id="sidePanelCollapseBtn"
+            title="Collapse panel"
+            aria-label="Collapse side panel"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="m15 6-6 6 6 6" />
+            </svg>
+          </button>
+        </div>
+        <div class="side-sect" id="sideModelSect">
+          <div class="side-db-row" style="margin-bottom: 8px">
+            <div>
+              <div class="side-db-name">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="lucide lucide-bot-icon lucide-bot"
+                >
+                  <path d="M12 8V4H8" />
+                  <rect width="16" height="12" x="4" y="8" rx="2" />
+                  <path d="M2 14h2" />
+                  <path d="M20 14h2" />
+                  <path d="M15 13v2" />
+                  <path d="M9 13v2" />
+                </svg>
+                MODEL
+              </div>
+            </div>
+            <button
+              id="sideRefreshBtn"
+              class="side-icon-btn"
+              title="Refresh model list"
+              aria-label="Refresh model list"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-refresh-cw-icon lucide-refresh-cw"
+              >
+                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+                <path d="M21 3v5h-5" />
+                <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+                <path d="M8 16H3v5" />
+              </svg>
+            </button>
+          </div>
+          <div class="side-model-row">
+            <select id="modelSelect"></select>
+          </div>
+        </div>
+        <div class="side-sect" id="sidePiStatusSect" style="display: none">
+          <div class="side-db-row" style="margin-bottom: 8px">
+            <div>
+              <div class="side-db-name">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="lucide lucide-brain-icon lucide-brain"
+                >
+                  <path d="M12 18V5" />
+                  <path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4" />
+                  <path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5" />
+                  <path d="M17.997 5.125a4 4 0 0 1 2.526 5.77" />
+                  <path d="M18 18a4 4 0 0 0 2-7.464" />
+                  <path
+                    d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517"
+                  />
+                  <path d="M6 18a4 4 0 0 1-2-7.464" />
+                  <path d="M6.003 5.125a4 4 0 0 0-2.526 5.77" />
+                </svg>
+                PI
+              </div>
+            </div>
+          </div>
+          <div class="side-label">THINKING</div>
+          <select
+            id="sidePiThinkSelect"
+            style="
+              width: 100%;
+              padding: 6px 8px;
+              color: var(--text-inverse);
+              background: var(--flat-fill);
+              border: none;
+              font-family: inherit;
+              font-size: calc(12px * var(--font-scale, 1));
+              cursor: pointer;
+              outline: none;
+            "
+          >
+            <option value="off">Off</option>
+            <option value="minimal">Minimal</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="xhigh">XHigh</option>
+            <option value="max">Max</option>
+          </select>
+          <div
+            id="sidePiStateLine"
+            class="side-pi-state-grid"
+            role="status"
+            aria-live="polite"
+          >
+            <div class="side-pi-state-item">
+              <span class="side-pi-state-key">RUNTIME</span>
+              <span class="side-pi-state-value" data-pi-state="runtime"></span>
+            </div>
+            <div class="side-pi-state-item">
+              <span class="side-pi-state-key">COST</span>
+              <span class="side-pi-state-value" data-pi-state="cost"></span>
+            </div>
+            <div class="side-pi-state-item">
+              <span class="side-pi-state-key">STATE</span>
+              <span class="side-pi-state-value" data-pi-state="state"></span>
+            </div>
+          </div>
+        </div>
+        <div class="side-sect">
+          <div class="side-db-row">
+            <div>
+              <div class="side-db-name">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <ellipse cx="12" cy="5" rx="9" ry="3" />
+                  <path d="M3 5V19A9 3 0 0 0 21 19V5" />
+                  <path d="M3 12A9 3 0 0 0 21 12" />
+                </svg>
+                DATABASE
+                <span id="sideDbDot" class="side-db-dot"></span>
+              </div>
+              <div
+                id="sideDbCompletion"
+                title="Database index completion"
+              ></div>
+            </div>
+            <input
+              id="sideDbToggle"
+              class="brutalist-toggle"
+              type="checkbox"
+              title="Enable / disable database context"
+            />
+          </div>
+        </div>
+        <div id="sideRecent">
+          <div class="side-db-row" style="margin-bottom: 8px">
+            <div>
+              <div class="side-db-name">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="lucide lucide-landmark-icon lucide-landmark"
+                >
+                  <path d="M10 18v-7" />
+                  <path
+                    d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"
+                  />
+                  <path d="M14 18v-7" />
+                  <path d="M18 18v-7" />
+                  <path d="M3 22h18" />
+                  <path d="M6 18v-7" />
+                </svg>
+                HISTORY
+              </div>
+            </div>
+            <button
+              class="side-icon-btn"
+              id="sideHistoryBtn"
+              title="View all history"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="lucide lucide-history-icon lucide-history"
+              >
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+                <path d="M12 7v5l4 2" />
+              </svg>
+            </button>
+          </div>
+          <div id="sideRecentList"></div>
+        </div>
+        <div id="sideDownloads" class="side-sect" hidden>
+          <div class="side-db-row" style="margin-bottom: 8px">
+            <div class="side-db-name">DOWNLOADS:</div>
+          </div>
+          <div id="sideDownloadList"></div>
+        </div>
+        <div id="sideFoot">
+          <button class="side-box side-nav-btn" id="sideSettingsBtn">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <line x1="21" x2="14" y1="4" y2="4" />
+              <line x1="10" x2="3" y1="4" y2="4" />
+              <line x1="21" x2="12" y1="12" y2="12" />
+              <line x1="8" x2="3" y1="12" y2="12" />
+              <line x1="21" x2="16" y1="20" y2="20" />
+              <line x1="12" x2="3" y1="20" y2="20" />
+              <line x1="14" x2="14" y1="2" y2="6" />
+              <line x1="8" x2="8" y1="10" y2="14" />
+              <line x1="16" x2="16" y1="18" y2="22" />
+            </svg>
+          </button>
+          <button class="side-box side-nav-btn" id="sideNotesBtn">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M8 2v4" />
+              <path d="M12 2v4" />
+              <path d="M16 2v4" />
+              <rect width="16" height="18" x="4" y="4" rx="2" />
+              <path d="M8 10h6" />
+              <path d="M8 14h8" />
+              <path d="M8 18h5" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="sidePanelResizer"></div>
+      <div id="sideRail">
+        <button
+          id="railExpandBtn"
+          title="Expand panel"
+          aria-label="Expand side panel"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+        </button>
+        <button
+          id="railRefreshBtn"
+          title="Refresh models"
+          aria-label="Refresh models"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+            <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+            <path d="M3 21v-5h5" />
+          </svg>
+        </button>
+        <button
+          id="railDbBtn"
+          title="Database on/off"
+          aria-label="Toggle database context"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <ellipse cx="12" cy="5" rx="9" ry="3" />
+            <path d="M3 5V19A9 3 0 0 0 21 19V5" />
+            <path d="M3 12A9 3 0 0 0 21 12" />
+          </svg>
+        </button>
+        <button id="railHistoryBtn" title="History" aria-label="History">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M12 7v5l4 2" />
+          </svg>
+        </button>
+        <div class="side-rail-grow"></div>
+        <button id="railSettingsBtn" title="Settings" aria-label="Settings">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <line x1="21" x2="14" y1="4" y2="4" />
+            <line x1="10" x2="3" y1="4" y2="4" />
+            <line x1="21" x2="12" y1="12" y2="12" />
+            <line x1="8" x2="3" y1="12" y2="12" />
+            <line x1="21" x2="16" y1="20" y2="20" />
+            <line x1="12" x2="3" y1="20" y2="20" />
+            <line x1="14" x2="14" y1="2" y2="6" />
+            <line x1="8" x2="8" y1="10" y2="14" />
+            <line x1="16" x2="16" y1="18" y2="22" />
+          </svg>
+        </button>
+        <button id="railNotesBtn" title="Notes" aria-label="Notes">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M8 2v4" />
+            <path d="M12 2v4" />
+            <path d="M16 2v4" />
+            <rect width="16" height="18" x="4" y="4" rx="2" />
+            <path d="M8 10h6" />
+            <path d="M8 14h8" />
+            <path d="M8 18h5" />
+          </svg>
+        </button>
+      </div>
+      <div id="historyPanel">
+        <div id="historyHeader">
+          <span>HISTORY</span>
+          <div id="historyActions">
+            <button id="deleteAllBtn">DELETE ALL</button>
+            <button id="closeHistoryBtn">✕</button>
+          </div>
+        </div>
+        <div id="historyList"></div>
+      </div>
+      <div id="historyResizer" style="display: none"></div>
+      <div id="chatWrap">
+        <div id="chat"></div>
+        <div id="bottom">
+          <!-- Composer: one surface holding the attachment pills, the textarea
+               and the tool row, so the buttons sit inside the input rather than
+               beside it. -->
+          <div id="composer">
+            <!-- Messages typed while a response is streaming queue up here,
+                 one pill each, and send themselves as the run finishes. -->
+            <div id="queueStrip"></div>
+            <!-- Attachment pills are rendered here dynamically, one per file. -->
+            <div id="fileChip"></div>
+            <textarea
+              id="input"
+              rows="1"
+              placeholder="Type a message..."
+            ></textarea>
+            <div id="composerSkills" aria-label="Quick tool commands"></div>
+            <div id="composerTools">
+              <button
+                id="uploadBtn"
+                aria-label="Upload file"
+                title="Upload file"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"
+                  />
+                </svg>
+              </button>
+              <button
+                id="downloadBtn"
+                aria-label="Download conversation"
+                title="Download this conversation as Markdown"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="lucide lucide-arrow-down-to-line-icon lucide-arrow-down-to-line"
+                >
+                  <path d="M12 17V3" />
+                  <path d="m6 11 6 6 6-6" />
+                  <path d="M19 21H5" />
+                </svg>
+              </button>
+              <button
+                id="bookFilterBtn"
+                aria-label="Book filter"
+                title="Restrict database search to specific books"
+                style="display: none"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="lucide lucide-book-open-icon lucide-book-open"
+                >
+                  <path d="M12 7v14" />
+                  <path
+                    d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"
+                  />
+                </svg>
+                <span id="bookFilterCount" aria-hidden="true"></span>
+              </button>
+              <button
+                id="send"
+                aria-label="Send message"
+                title="Send message"
+              ></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="bookFilterOverlay" style="display: none">
+        <div
+          id="bookFilterPanel"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Book filter"
+        >
+          <div id="bookFilterHeader">
+            <span>BOOK FILTER — <span id="bookFilterModeLabel"></span></span>
+            <button id="bookFilterCloseBtn" aria-label="Close book filter">
+              ✕
+            </button>
+          </div>
+          <div id="bookFilterHelp">
+            Restrict database passages to up to 10 books for this chat mode.
+            Type a title and pick a suggestion. An empty list searches the whole
+            library.
+          </div>
+          <input
+            id="bookFilterSearchInput"
+            type="text"
+            placeholder="Type a book title..."
+            autocomplete="off"
+          />
+          <div id="bookFilterSuggestions"></div>
+          <div id="bookFilterMaxWarning" style="display: none">
+            MAXIMUM LIMIT OF 10 BOOKS REACHED
+          </div>
+          <div id="bookFilterSelectedList"></div>
+          <div id="bookFilterActions">
+            <button id="bookFilterClearBtn">CLEAR ALL</button>
+            <button id="bookFilterApplyBtn">APPLY</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="notesResizer" style="display: none"></div>
+      <div id="notesPanel">
+        <div id="notesHeader">
+          <span>NOTES</span>
+          <div id="notesActions">
+            <button id="notesPreviewBtn" title="Render this note as Markdown">
+              PREVIEW
+            </button>
+            <button id="saveNotesBtn">SAVE</button>
+            <button id="closeNotesBtn">✕</button>
+          </div>
+        </div>
+        <textarea
+          id="notesArea"
+          placeholder="Write your notes here..."
+        ></textarea>
+        <!-- Rendered, read-only view of the textarea above. Never edited and
+             never written back: the textarea stays the only source of truth. -->
+        <div id="notesPreview"></div>
+        <div id="notesList"></div>
+        <div id="notesSaved"></div>
+        <div id="notesFooter">
+          <button id="notesFolderBtn" title="Browse notes" type="button">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
+              />
+            </svg>
+          </button>
+          <button id="notesNewBtn" title="New note" type="button">+</button>
+          <input
+            id="notesTitleInput"
+            type="text"
+            placeholder="Note title"
+            autocomplete="off"
+          />
+        </div>
+      </div>
+
+      <div id="settingsResizer" style="display: none"></div>
+      <div id="settingsPanel">
+        <div id="settingsHeader">
+          <span>SETTINGS</span>
+          <button id="closeSettingsBtn">✕</button>
+        </div>
+        <div id="settingsBody">
+          <div
+            class="settings-tabs"
+            role="tablist"
+            aria-label="Settings sections"
+          >
+            <button
+              type="button"
+              class="settings-tab active"
+              data-settings-tab="main"
+              role="tab"
+              aria-selected="true"
+              aria-controls="settingsTabMain"
+            >
+              MAIN
+            </button>
+            <button
+              type="button"
+              class="settings-tab"
+              data-settings-tab="modes"
+              role="tab"
+              aria-selected="false"
+              aria-controls="settingsTabModes"
+            >
+              MODES
+            </button>
+            <button
+              type="button"
+              class="settings-tab"
+              data-settings-tab="database"
+              role="tab"
+              aria-selected="false"
+              aria-controls="settingsTabDatabase"
+            >
+              DATABASE
+            </button>
+            <button
+              type="button"
+              class="settings-tab"
+              data-settings-tab="prompts"
+              role="tab"
+              aria-selected="false"
+              aria-controls="settingsTabPrompts"
+            >
+              PROMPTS
+            </button>
+            <button
+              type="button"
+              class="settings-tab"
+              data-settings-tab="tools"
+              role="tab"
+              aria-selected="false"
+              aria-controls="settingsTabTools"
+            >
+              TOOLS
+            </button>
+            <button
+              type="button"
+              class="settings-tab"
+              data-settings-tab="skills"
+              role="tab"
+              aria-selected="false"
+              aria-controls="settingsTabSkills"
+            >
+              SKILLS
+            </button>
+            <button
+              type="button"
+              class="settings-tab"
+              data-settings-tab="llamamodels"
+              role="tab"
+              aria-selected="false"
+              aria-controls="settingsTabLlamaModels"
+            >
+              MODELS
+            </button>
+          </div>
+          <div
+            id="settingsTabMain"
+            class="settings-tab-panel active"
+            data-settings-panel="main"
+            role="tabpanel"
+          ></div>
+          <div
+            id="settingsTabModes"
+            class="settings-tab-panel"
+            data-settings-panel="modes"
+            role="tabpanel"
+            hidden
+          ></div>
+          <div
+            id="settingsTabDatabase"
+            class="settings-tab-panel"
+            data-settings-panel="database"
+            role="tabpanel"
+          ></div>
+          <div
+            id="settingsTabPrompts"
+            class="settings-tab-panel"
+            data-settings-panel="prompts"
+            role="tabpanel"
+          ></div>
+          <div
+            id="settingsTabTools"
+            class="settings-tab-panel"
+            data-settings-panel="tools"
+            role="tabpanel"
+          ></div>
+          <div
+            id="settingsTabSkills"
+            class="settings-tab-panel"
+            data-settings-panel="skills"
+            role="tabpanel"
+          ></div>
+          <div
+            id="settingsTabLlamaModels"
+            class="settings-tab-panel"
+            data-settings-panel="llamamodels"
+            role="tabpanel"
+          ></div>
+          <div id="modesSettingsGroup" class="setting-group">
+            <label>ENABLED MODES</label>
+            <div id="modesToggleList"></div>
+            <div class="setting-help">
+              Choose which chat modes appear in the top-left switcher. At least
+              one mode must stay enabled.
+            </div>
+            <label>DEFAULT MODE ON LAUNCH</label>
+            <div id="defaultModeList"></div>
+            <div class="setting-help">
+              The mode preselected when the app opens. Only enabled modes can be
+              chosen; "First enabled" uses the leftmost enabled mode.
+            </div>
+          </div>
+          <div
+            id="lmStudioSettingsGroup"
+            class="setting-group"
+            style="display: none"
+          >
+            <label>LM STUDIO SERVER URL</label>
+            <input
+              id="lmStudioBaseUrl"
+              type="text"
+              placeholder="http://[..]/v1"
+            />
+            <div class="setting-help">
+              Base URL of the LM Studio local server (OpenAI-compatible, usually
+              port 1234). Start it from LM Studio's "Developer" / "Local Server"
+              tab.
+            </div>
+            <label>MODEL</label>
+            <select id="lmStudioModelSelect"></select>
+            <button
+              id="lmStudioRefreshModels"
+              type="button"
+              class="settings-action-btn"
+            >
+              Refresh models
+            </button>
+            <div class="setting-help">
+              Pick the model to use. Dive loads it into LM Studio for you when
+              you send a message — no need to load it manually first.
+              "Automatic" uses whatever LLM is already loaded, or the first
+              available one. Click Refresh after downloading a new model.
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))">
+                <input id="lmStudioNativeToolsInput" type="checkbox" />
+                NATIVE TOOL CALLING (OPENAI SCHEMA)
+              </label>
+            </div>
+            <div class="setting-help">
+              Send Dive's tools and MCP tools as structured function schemas —
+              far more reliable with tool-trained models (Gemma, Qwen, Hermes,
+              Llama 3). Disable to force the legacy XML tool-call prompt.
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))">
+                <input id="lmStudioAgentModeInput" type="checkbox" />
+                AGENT MODE
+              </label>
+            </div>
+            <div class="setting-help">
+              Plan-first prompting and a larger tool budget for multi-step
+              tasks. Tool calls appear as a step timeline in the chat.
+            </div>
+            <label style="font-size: calc(10px * var(--font-scale, 1))"
+              >AGENT TOOL BUDGET</label
+            >
+            <div class="setting-number">
+              <input
+                id="lmStudioAgentRoundsInput"
+                type="number"
+                min="1"
+                max="50"
+                step="1"
+              />
+              <div class="setting-number-controls">
+                <button
+                  type="button"
+                  class="setting-number-btn"
+                  data-target="lmStudioAgentRoundsInput"
+                  data-dir="up"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  class="setting-number-btn"
+                  data-target="lmStudioAgentRoundsInput"
+                  data-dir="down"
+                >
+                  −
+                </button>
+              </div>
+            </div>
+            <div class="setting-help">
+              Maximum tool calls per request in Agent Mode. Default: 25. Without
+              Agent Mode the budget is 6.
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >EXPAND THINKING PANEL BY DEFAULT</label
+              >
+              <input id="lmStudioThinkingExpandedInput" type="checkbox" />
+            </div>
+            <div class="setting-help">
+              When enabled, reasoning opens expanded instead of collapsed.
+            </div>
+            <div class="setting-help">Default: Disabled.</div>
+            <label>COLOR PALETTE</label>
+            <select id="lmStudioPaletteSelect">
+              <option value="orange">Cyber Orange</option>
+              <option value="grey">Brutalist Slate</option>
+              <option value="solarised">Solarised Everforest</option>
+              <option value="forest">Forest Sage</option>
+              <option value="calmblue">Gentle Blue</option>
+              <option value="retro">Retro Amber</option>
+              <option value="nordic">Nordic Light (Default)</option>
+              <option value="carbon">Carbon</option>
+            </select>
+            <div class="setting-help">Theme used in LM Studio mode.</div>
+            <label>FONT FAMILY</label>
+            <select id="lmStudioFontPreset">
+              <option value="marcellus">Marcellus</option>
+              <option value="space-mono">Space Mono</option>
+              <option value="ia-writer-quattro-s">iA Writer Quattro S</option>
+              <option value="montserrat">Montserrat</option>
+              <option value="sen">Sen (Default)</option>
+              <option value="ia-writer-duo-s">iA Writer Duo S</option>
+              <option value="ibm-plex-serif">IBM Plex Serif</option>
+              <option value="ibarra-real-nova">Ibarra Real Nova</option>
+              <option value="lora">Lora</option>
+              <option value="ia-writer-mono-s">iA Writer Mono S</option>
+              <option value="custom">Custom…</option>
+            </select>
+            <input
+              id="lmStudioFontCustom"
+              type="text"
+              placeholder="Sen, sans-serif"
+              style="display: none"
+            />
+            <div class="setting-help">Font used in LM Studio mode.</div>
+            <label>FONT SIZE</label>
+            <div class="font-scale-controls">
+              <button
+                type="button"
+                class="font-scale-btn"
+                data-font-scale-mode="lmstudio"
+                data-dir="down"
+                aria-label="Decrease font size"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                class="font-scale-btn"
+                data-font-scale-mode="lmstudio"
+                data-dir="up"
+                aria-label="Increase font size"
+              >
+                +
+              </button>
+            </div>
+            <div class="setting-help">
+              Scales every text in LM Studio mode only.
+            </div>
+            <label>SAMPLING PARAMETERS</label>
+            <div id="lmStudioParams" class="local-params"></div>
+            <button
+              id="lmStudioParamsReset"
+              type="button"
+              class="settings-action-btn"
+            >
+              Reset to defaults
+            </button>
+            <div class="setting-help">
+              Passed to LM Studio on each request (temperature, top-p/k,
+              penalties, seed, max tokens).
+            </div>
+          </div>
+          <div
+            id="llamaCppSettingsGroup"
+            class="setting-group"
+            style="display: none"
+          >
+            <label>MODEL LIBRARY (MANAGED SERVER)</label>
+            <div id="llamaCppManagerStatus" class="setting-help"></div>
+            <div id="llamaCppManagerModels"></div>
+            <div class="setting-help">
+              LOAD loads that model — on your external llama-server (router)
+              when one is running on the port, otherwise by starting
+              llama-server inside Dive. UNLOAD frees a router model's memory.
+              LOAD also connects this mode to it — no terminal needed.
+              Downloads, memory settings, eviction policy and deletion live in
+              the MODELS tab.
+            </div>
+            <label>MODEL</label>
+            <select id="llamaCppModelSelect"></select>
+            <button
+              id="llamaCppRefreshModels"
+              type="button"
+              class="settings-action-btn"
+            >
+              Refresh models
+            </button>
+            <div class="setting-help">
+              llama.cpp serves the model it was launched with; refreshing lists
+              whatever `/v1/models` reports.
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))">
+                <input id="llamaCppNativeToolsInput" type="checkbox" />
+                NATIVE TOOL CALLING (OPENAI SCHEMA)
+              </label>
+            </div>
+            <div class="setting-help">
+              Send Dive's tools and MCP tools as structured function schemas
+              (requires llama-server started with --jinja). If the server
+              rejects them, the request falls back to the XML tool prompt.
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))">
+                <input id="llamaCppAgentModeInput" type="checkbox" />
+                AGENT MODE
+              </label>
+            </div>
+            <div class="setting-help">
+              Plan-first prompting and a larger tool budget for multi-step
+              tasks. Tool calls appear as a step timeline in the chat.
+            </div>
+            <label style="font-size: calc(10px * var(--font-scale, 1))"
+              >AGENT TOOL BUDGET</label
+            >
+            <div class="setting-number">
+              <input
+                id="llamaCppAgentRoundsInput"
+                type="number"
+                min="1"
+                max="50"
+                step="1"
+              />
+              <div class="setting-number-controls">
+                <button
+                  type="button"
+                  class="setting-number-btn"
+                  data-target="llamaCppAgentRoundsInput"
+                  data-dir="up"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  class="setting-number-btn"
+                  data-target="llamaCppAgentRoundsInput"
+                  data-dir="down"
+                >
+                  −
+                </button>
+              </div>
+            </div>
+            <div class="setting-help">
+              Maximum tool calls per request in Agent Mode. Default: 25. Without
+              Agent Mode the budget is 6.
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >EXPAND THINKING PANEL BY DEFAULT</label
+              >
+              <input id="llamaCppThinkingExpandedInput" type="checkbox" />
+            </div>
+            <div class="setting-help">
+              When enabled, reasoning opens expanded instead of collapsed.
+            </div>
+            <div class="setting-help">Default: Disabled.</div>
+            <label>COLOR PALETTE</label>
+            <select id="llamaCppPaletteSelect">
+              <option value="orange">Cyber Orange</option>
+              <option value="grey">Brutalist Slate</option>
+              <option value="solarised">Solarised Everforest</option>
+              <option value="forest">Forest Sage</option>
+              <option value="calmblue">Gentle Blue</option>
+              <option value="retro">Retro Amber</option>
+              <option value="nordic">Nordic Light</option>
+              <option value="carbon">Carbon (Default)</option>
+            </select>
+            <div class="setting-help">Theme used in llama.cpp mode.</div>
+            <label>FONT FAMILY</label>
+            <select id="llamaCppFontPreset">
+              <option value="space-mono">Space Mono</option>
+              <option value="ia-writer-quattro-s">iA Writer Quattro S</option>
+              <option value="montserrat">Montserrat</option>
+              <option value="sen">Sen</option>
+              <option value="ia-writer-duo-s">iA Writer Duo S</option>
+              <option value="ibm-plex-serif">IBM Plex Serif</option>
+              <option value="ibarra-real-nova">Ibarra Real Nova</option>
+              <option value="lora">Lora</option>
+              <option value="ia-writer-mono-s">iA Writer Mono S</option>
+              <option value="marcellus">Marcellus (Default)</option>
+              <option value="custom">Custom…</option>
+            </select>
+            <input
+              id="llamaCppFontCustom"
+              type="text"
+              placeholder="Marcellus, serif"
+              style="display: none"
+            />
+            <div class="setting-help">Font used in llama.cpp mode.</div>
+            <label>FONT SIZE</label>
+            <div class="font-scale-controls">
+              <button
+                type="button"
+                class="font-scale-btn"
+                data-font-scale-mode="llamacpp"
+                data-dir="down"
+                aria-label="Decrease font size"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                class="font-scale-btn"
+                data-font-scale-mode="llamacpp"
+                data-dir="up"
+                aria-label="Increase font size"
+              >
+                +
+              </button>
+            </div>
+            <div class="setting-help">
+              Scales every text in llama.cpp mode only.
+            </div>
+            <label>SAMPLING PARAMETERS</label>
+            <div id="llamaCppParams" class="local-params"></div>
+            <button
+              id="llamaCppParamsReset"
+              type="button"
+              class="settings-action-btn"
+            >
+              Reset to defaults
+            </button>
+            <div class="setting-help">
+              Passed to llama.cpp on each request (temperature, top-p/k, min-p,
+              penalties, seed, max tokens).
+            </div>
+          </div>
+          <div
+            id="llamaCppModelsGroup"
+            class="setting-group"
+            style="display: none"
+          >
+            <label class="settings-subhead">MANAGED SERVERS</label>
+            <div id="llamaCppTabStatus" class="setting-help"></div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))">
+                <input id="llamaCppEvictInput" type="checkbox" />
+                EVICT LOADED MODEL WHEN A NEW MODEL IS LOADED
+              </label>
+            </div>
+            <div class="setting-help">
+              On (default): loading a chat model unloads the previous one first,
+              so only one chat model uses memory at a time. Off: a load is
+              refused until you stop the running model yourself. Embedding
+              models are exempt either way — they run in their own server (port
+              +1) and are never evicted by chat loads.
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))">
+                <input id="llamaCppAutostartInput" type="checkbox" />
+                LOAD LAST MODEL WHEN DIVE STARTS
+              </label>
+            </div>
+            <div class="setting-help">
+              Reloads the most recently loaded chat model automatically when the
+              Dive server starts. Combined with running Dive at login
+              (install-launchagent.sh), llama.cpp comes up with your laptop.
+            </div>
+            <label class="settings-subhead">MODEL LIBRARY</label>
+            <div id="llamaCppTabModels"></div>
+            <div class="setting-help">
+              CONTEXT is a slider capped at the model's trained maximum (read
+              from the GGUF header); KV-cache memory grows with it. GPU LAYERS
+              controls memory placement: 99 = everything on the GPU (fastest),
+              lower values move layers to CPU RAM to save GPU memory, 0 = CPU
+              only. EMBED marks the file as an embedding model (runs with
+              --embedding in the separate embedding server). Changes apply on
+              the next load. × deletes the file from disk.
+            </div>
+            <label class="settings-subhead"
+              >DOWNLOAD MODELS FROM HUGGING FACE</label
+            >
+            <div class="setting-row-inline">
+              <input
+                id="llamaCppHfQuery"
+                type="text"
+                placeholder="e.g. TinyLlama, Qwen2.5 3B Instruct, Gemma 2"
+                style="flex: 1"
+              />
+              <button
+                id="llamaCppHfSearchBtn"
+                type="button"
+                class="settings-action-btn"
+              >
+                SEARCH
+              </button>
+            </div>
+            <div id="llamaCppHfResults"></div>
+            <div id="llamaCppHfDownload"></div>
+            <div class="setting-help">
+              Search GGUF repositories, pick a quantization (Q4_K_M is the usual
+              balance of quality and size), and the file lands in your models
+              folder ready to load.
+            </div>
+            <label class="settings-subhead">SERVER CONFIGURATION</label>
+            <label>MODELS FOLDER</label>
+            <input id="llamaCppModelsDir" type="text" />
+            <div class="setting-help">
+              Folder scanned for .gguf model files. Hugging Face downloads are
+              saved here. Default: ~/models
+            </div>
+            <label>SERVER PORT</label>
+            <input
+              id="llamaCppPortInput"
+              type="number"
+              min="1024"
+              max="65534"
+            />
+            <div class="setting-help">
+              Port the managed llama-server listens on (default 8130). The
+              embedding server uses this port +1. Applies on the next load.
+            </div>
+            <label>LLAMA-SERVER BINARY</label>
+            <input id="llamaCppBinaryPath" type="text" />
+            <div class="setting-help">
+              Full path to the llama-server executable. Leave empty to
+              auto-detect from PATH (e.g. a Homebrew install).
+            </div>
+            <label>EXTRA ARGUMENTS</label>
+            <input
+              id="llamaCppExtraArgs"
+              type="text"
+              placeholder="e.g. --seed 42 --threads-batch 8"
+            />
+            <div class="setting-help">
+              Extra command-line flags appended to every llama-server launch,
+              for options not covered above. See `llama-server --help`: an
+              option your llama-server does not list stops the model starting
+              (llama.cpp 0.8.0 removed `--mlock` and `--no-mmap`, for example).
+            </div>
+            <label>SERVER URL (ADVANCED)</label>
+            <input
+              id="llamaCppBaseUrl"
+              type="text"
+              placeholder="http://[..]/v1"
+            />
+            <div class="setting-help">
+              Managed automatically when you LOAD a model. Only change this if
+              you run your own external `llama-server`.
+            </div>
+            <label class="settings-subhead"
+              >ROUTER PRESET SYNC (ADVANCED)</label
+            >
+            <div class="setting-help">
+              For setups that run `llama-server` in router mode with
+              `--models-preset`. Dive keeps those .ini files in step with your
+              models folder, so a download or delete does not have to be
+              hand-written afterwards. There is nothing to set up: the preset
+              file and models folder are read from the running router's own
+              command line, and a restart is a signal to it — launchd's
+              KeepAlive brings it straight back. If Dive starts your llama.cpp
+              servers itself there is no router to find, and none of this runs.
+            </div>
+            <div id="llamaCppPresetRouters" class="setting-help"></div>
+            <div class="setting-row-inline">
+              <button
+                id="llamaCppPresetPreviewBtn"
+                type="button"
+                class="settings-action-btn"
+              >
+                PREVIEW CHANGES
+              </button>
+              <button
+                id="llamaCppPresetSyncBtn"
+                type="button"
+                class="settings-action-btn"
+              >
+                SYNC NOW
+              </button>
+            </div>
+            <pre id="llamaCppPresetOutput" class="setting-help"></pre>
+            <div class="setting-help">
+              Dive only ever rewrites the block it marks as its own. Comments,
+              `[*]` globals and hand-written sections outside that block are
+              left alone — including sections whose name it would otherwise
+              generate, so an embedding model keeps the alias your vector index
+              is keyed to. The first write leaves a `.dive-backup` copy beside
+              the file. Sections Dive did not write are reported as stale when
+              their model disappears, never deleted for you.
+            </div>
+          </div>
+          <div id="piPaletteGroup" class="setting-group">
+            <label>PI COLOR PALETTE</label>
+            <select id="settingPiPalette">
+              <option value="orange">Cyber Orange (Default)</option>
+              <option value="grey">Brutalist Slate</option>
+              <option value="solarised">Solarised Everforest</option>
+              <option value="forest">Forest Sage</option>
+              <option value="calmblue">Gentle Blue</option>
+              <option value="retro">Retro Amber</option>
+              <option value="nordic">Nordic Light</option>
+              <option value="carbon">Carbon</option>
+            </select>
+            <div class="setting-help">
+              Theme used when chat mode is set to `PI`.
+            </div>
+          </div>
+          <div
+            id="cloudPaletteGroup"
+            class="setting-group"
+            style="display: none"
+          >
+            <label>CLOUD COLOR PALETTE</label>
+            <select id="settingCloudPalette">
+              <option value="orange">Cyber Orange</option>
+              <option value="grey">Brutalist Slate</option>
+              <option value="solarised">Solarised Everforest (Default)</option>
+              <option value="forest">Forest Sage</option>
+              <option value="calmblue">Gentle Blue</option>
+              <option value="retro">Retro Amber</option>
+              <option value="nordic">Nordic Light</option>
+              <option value="carbon">Carbon</option>
+            </select>
+            <div class="setting-help">
+              Theme used when chat mode is set to `Cloud`.
+            </div>
+          </div>
+          <div id="ollamaFontGroup" class="setting-group">
+            <label>OLLAMA SERVER URL</label>
+            <input
+              id="ollamaBaseUrl"
+              type="text"
+              placeholder="http://[..]"
+            />
+            <div class="setting-help">
+              Base URL of the Ollama server (default port 11434). Point this at
+              a remote or non-default Ollama instance; chat, model listing and
+              model info all use it.
+            </div>
+            <label>MODEL</label>
+            <select id="ollamaModelSelect"></select>
+            <button
+              id="ollamaRefreshModels"
+              type="button"
+              class="settings-action-btn"
+            >
+              Refresh models
+            </button>
+            <div class="setting-help">
+              Pick the Ollama model to use — kept in sync with the top-bar model
+              dropdown. Click Refresh after changing the server URL or pulling a
+              new model with `ollama pull`.
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))">
+                <input id="ollamaNativeToolsInput" type="checkbox" />
+                NATIVE TOOL CALLING (OPENAI SCHEMA)
+              </label>
+            </div>
+            <div class="setting-help">
+              Send Dive's tools and MCP tools as structured function schemas —
+              far more reliable with tool-trained models (Gemma, Qwen, Llama 3).
+              Disable to force the legacy XML tool-call prompt.
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))">
+                <input id="ollamaAgentModeInput" type="checkbox" />
+                AGENT MODE
+              </label>
+            </div>
+            <div class="setting-help">
+              Plan-first prompting and a larger tool budget for multi-step
+              tasks. Tool calls appear as a step timeline in the chat.
+            </div>
+            <label style="font-size: calc(10px * var(--font-scale, 1))"
+              >AGENT TOOL BUDGET</label
+            >
+            <div class="setting-number">
+              <input
+                id="ollamaAgentRoundsInput"
+                type="number"
+                min="1"
+                max="50"
+                step="1"
+              />
+              <div class="setting-number-controls">
+                <button
+                  type="button"
+                  class="setting-number-btn"
+                  data-target="ollamaAgentRoundsInput"
+                  data-dir="up"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  class="setting-number-btn"
+                  data-target="ollamaAgentRoundsInput"
+                  data-dir="down"
+                >
+                  −
+                </button>
+              </div>
+            </div>
+            <div class="setting-help">
+              Maximum tool calls per request in Agent Mode. Default: 25. Without
+              Agent Mode the budget is 10.
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >EXPAND THINKING PANEL BY DEFAULT</label
+              >
+              <input id="ollamaThinkingExpandedInput" type="checkbox" />
+            </div>
+            <div class="setting-help">
+              When enabled, reasoning opens expanded instead of collapsed.
+            </div>
+            <div class="setting-help">Default: Disabled.</div>
+            <label>OLLAMA COLOR PALETTE</label>
+            <select id="settingOllamaPalette">
+              <option value="orange">Cyber Orange</option>
+              <option value="grey">Brutalist Slate</option>
+              <option value="solarised">Solarised Everforest</option>
+              <option value="forest">Forest Sage</option>
+              <option value="calmblue">Gentle Blue</option>
+              <option value="retro">Retro Amber</option>
+              <option value="nordic">Nordic Light (Default)</option>
+              <option value="carbon">Carbon</option>
+            </select>
+            <div class="setting-help">
+              Theme used when chat mode is set to `OLLAMA`.
+            </div>
+            <label>OLLAMA FONT FAMILY</label>
+            <select id="settingOllamaFontPreset">
+              <option value="space-mono">Space Mono</option>
+              <option value="ia-writer-quattro-s">iA Writer Quattro S</option>
+              <option value="montserrat">Montserrat</option>
+              <option value="sen">Sen</option>
+              <option value="ia-writer-duo-s">iA Writer Duo S (Default)</option>
+              <option value="ibm-plex-serif">IBM Plex Serif</option>
+              <option value="ibarra-real-nova">Ibarra Real Nova</option>
+              <option value="lora">Lora</option>
+              <option value="ia-writer-mono-s">iA Writer Mono S</option>
+              <option value="marcellus">Marcellus</option>
+              <option value="custom">Custom…</option>
+            </select>
+            <input
+              id="settingOllamaFontCustom"
+              type="text"
+              placeholder='"Space Mono", monospace'
+              style="display: none"
+            />
+            <div class="setting-help">
+              Font stack used only in `OLLAMA` mode. Presets use local embedded
+              font-faces from this project.
+            </div>
+            <label>FONT SIZE</label>
+            <div class="font-scale-controls">
+              <button
+                type="button"
+                class="font-scale-btn"
+                data-font-scale-mode="ollama"
+                data-dir="down"
+                aria-label="Decrease font size"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                class="font-scale-btn"
+                data-font-scale-mode="ollama"
+                data-dir="up"
+                aria-label="Increase font size"
+              >
+                +
+              </button>
+            </div>
+            <div class="setting-help">
+              Scales every text in Ollama mode only.
+            </div>
+          </div>
+          <div id="ollamaGenGroup" class="setting-group">
+            <label>OLLAMA GENERATION</label>
+            <div class="setting-help">
+              Runtime sampling options sent to Ollama `/api/chat` for OLLAMA
+              mode responses.
+            </div>
+            <div class="setting-row-inline">
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >TEMPERATURE</label
+                >
+                <div class="setting-number">
+                  <input
+                    id="ollamaTemperatureInput"
+                    type="number"
+                    min="0"
+                    max="2"
+                    step="0.1"
+                  />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaTemperatureInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaTemperatureInput"
+                      data-dir="down"
+                    >
+                      −
+                    </button>
+                  </div>
+                </div>
+                <div class="setting-help">
+                  Controls randomness. Lower = more deterministic, higher = more
+                  creative.
+                </div>
+                <div class="setting-help">Default: 0.3</div>
+              </div>
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >TOP P</label
+                >
+                <div class="setting-number">
+                  <input
+                    id="ollamaTopPInput"
+                    type="number"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                  />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaTopPInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaTopPInput"
+                      data-dir="down"
+                    >
+                      −
+                    </button>
+                  </div>
+                </div>
+                <div class="setting-help">
+                  Nucleus sampling. Limits token choices to a cumulative
+                  probability mass.
+                </div>
+                <div class="setting-help">Default: 0.6</div>
+              </div>
+            </div>
+            <div class="setting-row-inline">
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >TOP K</label
+                >
+                <div class="setting-number">
+                  <input id="ollamaTopKInput" type="number" min="1" step="1" />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaTopKInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaTopKInput"
+                      data-dir="down"
+                    >
+                      −
+                    </button>
+                  </div>
+                </div>
+                <div class="setting-help">
+                  Caps candidate token pool size at each step.
+                </div>
+                <div class="setting-help">Default: 20</div>
+              </div>
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >NUM PREDICT</label
+                >
+                <div class="setting-number">
+                  <input
+                    id="ollamaNumPredictInput"
+                    type="number"
+                    min="-1"
+                    step="1"
+                  />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaNumPredictInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaNumPredictInput"
+                      data-dir="down"
+                    >
+                      −
+                    </button>
+                  </div>
+                </div>
+                <div class="setting-help">
+                  Maximum generated tokens. `-1` means no explicit output cap.
+                </div>
+                <div class="setting-help">Default: 320</div>
+              </div>
+            </div>
+            <div class="setting-row-inline">
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >NUM CTX</label
+                >
+                <div class="setting-number">
+                  <input
+                    id="ollamaNumCtxInput"
+                    type="number"
+                    min="256"
+                    step="256"
+                  />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaNumCtxInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaNumCtxInput"
+                      data-dir="down"
+                    >
+                      −
+                    </button>
+                  </div>
+                </div>
+                <div class="setting-help">
+                  Context window size in tokens used by the model for this chat
+                  request.
+                </div>
+                <div class="setting-help">Default: 32768</div>
+              </div>
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >SEED</label
+                >
+                <div class="setting-number">
+                  <input id="ollamaSeedInput" type="number" step="1" />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaSeedInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaSeedInput"
+                      data-dir="down"
+                    >
+                      −
+                    </button>
+                  </div>
+                </div>
+                <div class="setting-help">
+                  Random seed for reproducibility. Same prompt + same seed helps
+                  repeat outputs.
+                </div>
+                <div class="setting-help">Default: 42</div>
+              </div>
+            </div>
+            <div class="setting-row-inline">
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >REPEAT PENALTY</label
+                >
+                <div class="setting-number">
+                  <input
+                    id="ollamaRepeatPenaltyInput"
+                    type="number"
+                    min="0"
+                    max="2"
+                    step="0.05"
+                  />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaRepeatPenaltyInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaRepeatPenaltyInput"
+                      data-dir="down"
+                    >
+                      −
+                    </button>
+                  </div>
+                </div>
+                <div class="setting-help">
+                  Penalizes repeated text. Higher values discourage repetition.
+                </div>
+                <div class="setting-help">Default: 1.15</div>
+              </div>
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >REPEAT LAST N</label
+                >
+                <div class="setting-number">
+                  <input
+                    id="ollamaRepeatLastNInput"
+                    type="number"
+                    min="-1"
+                    step="1"
+                  />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaRepeatLastNInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="ollamaRepeatLastNInput"
+                      data-dir="down"
+                    >
+                      −
+                    </button>
+                  </div>
+                </div>
+                <div class="setting-help">
+                  Number of recent tokens checked by repetition penalty. `-1`
+                  uses full context.
+                </div>
+                <div class="setting-help">Default: 128</div>
+              </div>
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >STOP SEQUENCES (`||` OR NEW LINE SEPARATED)</label
+              >
+              <textarea
+                id="ollamaStopInput"
+                placeholder="</s> || user:"
+                style="height: 64px"
+              ></textarea>
+              <div class="setting-help">
+                Optional hard stop strings. Separate with `||` or new lines (one
+                sequence per line).
+              </div>
+              <div class="setting-help">
+                Leave empty to disable stop sequences.
+              </div>
+            </div>
+            <div class="setting-row-inline" style="margin-top: 6px">
+              <button id="refactored_btn_1" class="settings-action-btn">
+                SAVE OLLAMA OPTIONS
+              </button>
+              <button id="refactored_btn_2" class="settings-action-btn">
+                RESET OLLAMA OPTIONS
+              </button>
+            </div>
+          </div>
+          <div id="databaseSettingsGroup" class="setting-group">
+            <div class="setting-section-title">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <ellipse cx="12" cy="5" rx="9" ry="3" />
+                <path d="M3 5V19A9 3 0 0 0 21 19V5" />
+                <path d="M3 12A9 3 0 0 0 21 12" />
+              </svg>
+              <span>DATABASE</span>
+            </div>
+            <div class="setting-help">
+              Build and use the local SQLite library index for retrieval before
+              model responses. In Cloud mode, retrieved passages are sent to the
+              selected provider.
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >DATABASE FILE</label
+              >
+              <input id="databasePathInput" type="text" />
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))">
+                <input id="librarySearchEnabledInput" type="checkbox" />
+                ENABLE DATABASE CONTEXT
+              </label>
+            </div>
+            <div class="setting-row-inline">
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >CHAT PASSAGES</label
+                >
+                <div class="setting-number">
+                  <input
+                    id="libraryLimitInput"
+                    type="number"
+                    min="1"
+                    max="50"
+                    step="1"
+                  />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="libraryLimitInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="libraryLimitInput"
+                      data-dir="down"
+                    >
+                      −
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >CONTEXT CHARS</label
+                >
+                <div class="setting-number">
+                  <input
+                    id="libraryMaxContextInput"
+                    type="number"
+                    min="1000"
+                    max="50000"
+                    step="1000"
+                  />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="libraryMaxContextInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="libraryMaxContextInput"
+                      data-dir="down"
+                    >
+                      −
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))">
+                <input id="libraryIncludePathsInput" type="checkbox" />
+                INCLUDE SOURCE PATHS IN SOURCE BOXES
+              </label>
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))">
+                <input id="databaseSemanticEnabledInput" type="checkbox" />
+                ENABLE SEMANTIC VECTOR SEARCH
+              </label>
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))">
+                <input id="databaseKeywordEnabledInput" type="checkbox" />
+                ENABLE KEYWORD FTS INDEX
+              </label>
+            </div>
+            <div class="setting-help">
+              Keyword FTS increases database size. Leave it off unless you need
+              exact-term fallback search.
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >EMBEDDING MODEL</label
+              >
+              <select id="databaseEmbeddingModelSelect"></select>
+              <input
+                id="databaseEmbeddingModelCustomInput"
+                type="text"
+                placeholder="Custom embedding model id"
+                style="display: none"
+              />
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >EMBEDDING SERVER URL</label
+              >
+              <input id="databaseEmbeddingBaseUrlInput" type="text" />
+              <div class="setting-help">
+                Ollama (http://[..]) or LM Studio
+                (http://[..]) — both work; Ollama is not required. LM
+                Studio ships a built-in embedding model
+                (text-embedding-nomic-embed-text-v1.5) you can use directly.
+              </div>
+            </div>
+            <div class="setting-row-inline">
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >BATCH SIZE</label
+                >
+                <div class="setting-number">
+                  <input
+                    id="databaseEmbeddingBatchInput"
+                    type="number"
+                    min="1"
+                    max="64"
+                    step="1"
+                  />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="databaseEmbeddingBatchInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="databaseEmbeddingBatchInput"
+                      data-dir="down"
+                    >
+                      -
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >VECTOR DIMS</label
+                >
+                <div class="setting-number">
+                  <input
+                    id="databaseEmbeddingDimensionsInput"
+                    type="number"
+                    min="0"
+                    max="4096"
+                    step="1"
+                  />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="databaseEmbeddingDimensionsInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="databaseEmbeddingDimensionsInput"
+                      data-dir="down"
+                    >
+                      -
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >DEFAULT SEARCH LIMIT</label
+                >
+                <div class="setting-number">
+                  <input
+                    id="databaseDefaultLimitInput"
+                    type="number"
+                    min="1"
+                    max="50"
+                    step="1"
+                  />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="databaseDefaultLimitInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="databaseDefaultLimitInput"
+                      data-dir="down"
+                    >
+                      -
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >VECTOR STORAGE</label
+              >
+              <select id="databaseEmbeddingQuantizationSelect">
+                <option value="int8">Int8 compact</option>
+                <option value="float32">Float32 compatibility</option>
+              </select>
+              <div class="setting-help">
+                Int8 uses roughly one quarter of float32 vector storage. Use 0
+                dimensions for the embedding model's native size.
+              </div>
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >SQLITE-VEC EXTENSION PATH</label
+              >
+              <input
+                id="databaseSqliteVecPathInput"
+                type="text"
+                placeholder="(bundled sqlite-vec is used automatically)"
+              />
+              <div class="setting-help">
+                Advanced override. Dive ships its own sqlite-vec extension, so
+                this can stay empty — vector search works out of the box. Set a
+                path only to test a different sqlite-vec build; if the file at a
+                configured path is missing, Dive falls back to the bundled copy.
+              </div>
+            </div>
+            <div class="setting-row search-algorithm-settings">
+              <div class="search-algorithm-header">
+                <label
+                  style="
+                    font-size: calc(10px * var(--font-scale, 1));
+                    opacity: 0.8;
+                    letter-spacing: 0.5px;
+                  "
+                  >SEARCH ALGORITHM SETTINGS</label
+                >
+                <span
+                  id="searchAlgoSaveStatus"
+                  style="
+                    font-size: calc(9px * var(--font-scale, 1));
+                    opacity: 0.7;
+                    margin-left: auto;
+                    margin-right: 8px;
+                  "
+                ></span>
+                <button
+                  id="resetSearchAlgorithmSettingsBtn"
+                  type="button"
+                  class="settings-action-btn"
+                  style="
+                    padding: 2px 6px;
+                    font-size: calc(9px * var(--font-scale, 1));
+                    min-width: auto;
+                    height: auto;
+                  "
+                >
+                  RESET DEFAULTS
+                </button>
+              </div>
+              <div
+                id="searchAlgorithmModeTabs"
+                class="search-algorithm-mode-tabs"
+              >
+                <button
+                  type="button"
+                  class="search-algo-mode-btn"
+                  data-search-algo-mode="llamacpp"
+                >
+                  LLAMA.CPP
+                </button>
+                <button
+                  type="button"
+                  class="search-algo-mode-btn"
+                  data-search-algo-mode="pi"
+                >
+                  PI
+                </button>
+                <button
+                  type="button"
+                  class="search-algo-mode-btn"
+                  data-search-algo-mode="cloud"
+                >
+                  CLOUD
+                </button>
+                <button
+                  type="button"
+                  class="search-algo-mode-btn"
+                  data-search-algo-mode="lmstudio"
+                >
+                  LM STUDIO
+                </button>
+                <button
+                  type="button"
+                  class="search-algo-mode-btn"
+                  data-search-algo-mode="ollama"
+                >
+                  OLLAMA
+                </button>
+              </div>
+              <div class="setting-help">
+                Each chat mode keeps its own copy of these weights. The sliders
+                below edit the selected mode only; Save Database Settings stores
+                every mode. Reset Defaults resets the selected mode.
+              </div>
+              <div class="search-algorithm-control">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >RRF k (1-100) (Default: 60)</label
+                >
+                <div class="setting-range">
+                  <input
+                    id="databaseRrfKInput"
+                    type="range"
+                    min="1"
+                    max="100"
+                    step="1"
+                  />
+                  <div class="setting-range-value"></div>
+                </div>
+                <div class="setting-help">
+                  Lower values trust the top of each search list more; higher
+                  values blend rankings evenly.
+                </div>
+              </div>
+              <div class="search-algorithm-control">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >CONTENT KEYWORD BONUS (0-1) (Default: 0.16)</label
+                >
+                <div class="setting-range">
+                  <input
+                    id="databaseContentKeywordBonusInput"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                  />
+                  <div class="setting-range-value"></div>
+                </div>
+                <div class="setting-help">
+                  Extra score for passages whose body actually contains your
+                  search words.
+                </div>
+              </div>
+              <div class="search-algorithm-control">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >METADATA KEYWORD BONUS (0-1) (Default: 0.06)</label
+                >
+                <div class="setting-range">
+                  <input
+                    id="databaseMetadataKeywordBonusInput"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                  />
+                  <div class="setting-range-value"></div>
+                </div>
+                <div class="setting-help">
+                  Extra score for passages whose title, author, or heading
+                  contains your search words.
+                </div>
+              </div>
+              <div class="search-algorithm-control">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >SEMANTIC WEIGHT (0-3) (Default: 1.0)</label
+                >
+                <div class="setting-range">
+                  <input
+                    id="databaseSemanticWeightInput"
+                    type="range"
+                    min="0"
+                    max="3"
+                    step="0.1"
+                  />
+                  <div class="setting-range-value"></div>
+                </div>
+                <div class="setting-help">
+                  How much to trust meaning-based (vector) search. Needs an
+                  embedding model.
+                </div>
+              </div>
+              <div class="search-algorithm-control">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >KEYWORD (FTS) WEIGHT (0-3) (Default: 1.1)</label
+                >
+                <div class="setting-range">
+                  <input
+                    id="databaseKeywordWeightInput"
+                    type="range"
+                    min="0"
+                    max="3"
+                    step="0.1"
+                  />
+                  <div class="setting-range-value"></div>
+                </div>
+                <div class="setting-help">
+                  How much to trust exact-word search. Needs Keyword FTS Index
+                  turned on.
+                </div>
+              </div>
+              <div class="search-algorithm-control">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >METADATA SEARCH WEIGHT (0-3) (Default: 0.8)</label
+                >
+                <div class="setting-range">
+                  <input
+                    id="databaseMetadataWeightInput"
+                    type="range"
+                    min="0"
+                    max="3"
+                    step="0.1"
+                  />
+                  <div class="setting-range-value"></div>
+                </div>
+                <div class="setting-help">
+                  How much to trust matches in the title, author, or heading.
+                </div>
+              </div>
+              <div class="search-algorithm-control">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >SOURCE PATH WEIGHT (0-3) (Default: 1.2)</label
+                >
+                <div class="setting-range">
+                  <input
+                    id="databaseSourceWeightInput"
+                    type="range"
+                    min="0"
+                    max="3"
+                    step="0.1"
+                  />
+                  <div class="setting-range-value"></div>
+                </div>
+                <div class="setting-help">
+                  How much to trust hints like "according to..." that point at a
+                  specific book.
+                </div>
+              </div>
+              <div class="search-algorithm-control">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >MAX PASSAGES PER SOURCE (1-20) (Default: 5)</label
+                >
+                <div class="setting-range">
+                  <input
+                    id="databaseMaxPassagesPerSourceInput"
+                    type="range"
+                    min="1"
+                    max="20"
+                    step="1"
+                  />
+                  <div class="setting-range-value"></div>
+                </div>
+                <div class="setting-help">
+                  Allows several relevant chunks from the same book while still
+                  blocking duplicate repeated text.
+                </div>
+              </div>
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >SOURCE FOLDERS</label
+              >
+              <div id="databaseSourcesList"></div>
+              <div class="setting-row-inline" style="margin-top: 6px">
+                <button id="addDatabaseSourceBtn" class="settings-action-btn">
+                  ADD SOURCE
+                </button>
+              </div>
+            </div>
+            <div
+              class="database-metrics-section"
+              aria-label="Saved database status"
+            >
+              <div class="database-metrics-title">SAVED DATABASE</div>
+              <div class="database-metrics-grid">
+                <div class="database-metric">
+                  <div class="database-metric-label">FILES</div>
+                  <div
+                    id="libraryStatusFilesValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">PASSAGES</div>
+                  <div
+                    id="libraryStatusPassagesValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">EMBED ROWS</div>
+                  <div
+                    id="libraryStatusEmbeddingsValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">READY</div>
+                  <div
+                    id="libraryStatusEmbeddingsReadyValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">MISSING</div>
+                  <div
+                    id="libraryStatusEmbeddingsMissingValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">SOURCES</div>
+                  <div
+                    id="libraryStatusSourcesValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">VECTOR</div>
+                  <div
+                    id="libraryStatusVectorValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">DIMS</div>
+                  <div
+                    id="libraryStatusDimsValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric database-metric-wide">
+                  <div class="database-metric-label">MODEL</div>
+                  <div
+                    id="libraryStatusModelValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric database-metric-wide">
+                  <div class="database-metric-label">SQLITE</div>
+                  <div
+                    id="libraryStatusSqliteValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="libraryStatusText" class="setting-help">
+              Saved database snapshot. Live job counts appear below.
+            </div>
+            <div
+              class="database-metrics-section"
+              aria-label="Index size estimate"
+            >
+              <div class="database-metrics-title">INDEX ESTIMATE</div>
+              <div class="database-metrics-grid">
+                <div class="database-metric">
+                  <div class="database-metric-label">FILES</div>
+                  <div
+                    id="libraryEstimateFilesValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">PASSAGES</div>
+                  <div
+                    id="libraryEstimatePassagesValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">TEXT</div>
+                  <div
+                    id="libraryEstimateTextValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">VECTORS</div>
+                  <div
+                    id="libraryEstimateVectorValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric database-metric-wide">
+                  <div class="database-metric-label">PROJECTED SIZE</div>
+                  <div
+                    id="libraryEstimateTotalValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric database-metric-wide">
+                  <div class="database-metric-label">OUTLIERS</div>
+                  <div
+                    id="libraryEstimateOutliersValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="libraryEstimateStatusText" class="setting-help">
+              Run an estimate before indexing a large library.
+            </div>
+            <div class="setting-row-inline" style="margin-top: 6px">
+              <button id="estimateLibraryIndexBtn" class="settings-action-btn">
+                ESTIMATE INDEX SIZE
+              </button>
+            </div>
+            <div
+              class="database-metrics-section"
+              aria-label="Current index job"
+            >
+              <div class="database-metrics-title">CURRENT INDEX JOB</div>
+              <div class="database-metrics-grid">
+                <div class="database-metric">
+                  <div class="database-metric-label">PHASE</div>
+                  <div id="libraryJobPhaseValue" class="database-metric-value">
+                    Idle
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">PROGRESS</div>
+                  <div
+                    id="libraryJobProgressValue"
+                    class="database-metric-value"
+                  >
+                    0%
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">FILES</div>
+                  <div id="libraryJobFilesValue" class="database-metric-value">
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">PASSAGES</div>
+                  <div
+                    id="libraryJobPassagesValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">GENERATED THIS RUN</div>
+                  <div
+                    id="libraryJobEmbeddingsValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">MISSING NOW</div>
+                  <div
+                    id="libraryJobPendingEmbeddingsValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">FILE ERRORS</div>
+                  <div id="libraryJobErrorsValue" class="database-metric-value">
+                    --
+                  </div>
+                </div>
+                <div class="database-metric">
+                  <div class="database-metric-label">EMBED ERRORS</div>
+                  <div
+                    id="libraryJobEmbeddingErrorsValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric database-metric-wide">
+                  <div class="database-metric-label">SKIPPED</div>
+                  <div
+                    id="libraryJobSkippedValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric database-metric-wide">
+                  <div class="database-metric-label">CURRENT FILE</div>
+                  <div
+                    id="libraryJobCurrentFileValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+                <div class="database-metric database-metric-wide">
+                  <div class="database-metric-label">RECENT ISSUES</div>
+                  <div
+                    id="libraryJobRecentIssuesValue"
+                    class="database-metric-value"
+                  >
+                    --
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="libraryIndexStatusText" class="setting-help">
+              No active index job.
+            </div>
+            <div class="database-progress" aria-label="Database index progress">
+              <div
+                id="libraryIndexProgressFill"
+                class="database-progress-fill"
+              ></div>
+            </div>
+            <div id="libraryIndexProgressText" class="setting-help">0%</div>
+            <div class="setting-row-inline" style="margin-top: 6px">
+              <button id="saveDatabaseSettingsBtn" class="settings-action-btn">
+                SAVE DATABASE SETTINGS
+              </button>
+              <button id="reloadLibraryStatusBtn" class="settings-action-btn">
+                REFRESH STATUS
+              </button>
+              <button id="exportIndexedFilesBtn" class="settings-action-btn">
+                EXPORT INDEXED FILES
+              </button>
+            </div>
+            <div
+              id="libraryExportStatusText"
+              class="setting-help"
+              style="display: none"
+            ></div>
+            <div
+              id="libraryExportActions"
+              class="setting-row-inline"
+              style="display: none"
+            >
+              <button
+                id="openIndexedFilesExportBtn"
+                class="settings-action-btn"
+              >
+                OPEN EXPORT
+              </button>
+              <button
+                id="copyIndexedFilesExportPathBtn"
+                class="settings-action-btn"
+              >
+                COPY EXPORT PATH
+              </button>
+            </div>
+            <div class="setting-row-inline">
+              <button id="runLibraryIndexBtn" class="settings-action-btn">
+                BUILD / UPDATE INDEX
+              </button>
+              <button
+                id="retryLibraryEmbeddingsBtn"
+                class="settings-action-btn"
+              >
+                RETRY EMBEDDINGS
+              </button>
+              <button id="forceLibraryReindexBtn" class="settings-action-btn">
+                REINDEX ALL
+              </button>
+              <button id="cancelLibraryIndexBtn" class="settings-action-btn">
+                PAUSE INDEX
+              </button>
+            </div>
+          </div>
+          <div id="piFontGroup" class="setting-group">
+            <label>PI FONT FAMILY</label>
+            <select id="settingPiFontPreset">
+              <option value="space-mono">Space Mono</option>
+              <option value="ia-writer-quattro-s">iA Writer Quattro S</option>
+              <option value="montserrat">Montserrat (Default)</option>
+              <option value="sen">Sen</option>
+              <option value="ia-writer-duo-s">iA Writer Duo S</option>
+              <option value="ibm-plex-serif">IBM Plex Serif</option>
+              <option value="ibarra-real-nova">Ibarra Real Nova</option>
+              <option value="lora">Lora</option>
+              <option value="ia-writer-mono-s">iA Writer Mono S</option>
+              <option value="marcellus">Marcellus</option>
+              <option value="custom">Custom…</option>
+            </select>
+            <input
+              id="settingPiFontCustom"
+              type="text"
+              placeholder='"Space Mono", monospace'
+              style="display: none"
+            />
+            <div class="setting-help">
+              Font stack used only in `PI` mode. Presets use local embedded
+              font-faces from this project.
+            </div>
+            <label>FONT SIZE</label>
+            <div class="font-scale-controls">
+              <button
+                type="button"
+                class="font-scale-btn"
+                data-font-scale-mode="pi"
+                data-dir="down"
+                aria-label="Decrease font size"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                class="font-scale-btn"
+                data-font-scale-mode="pi"
+                data-dir="up"
+                aria-label="Increase font size"
+              >
+                +
+              </button>
+            </div>
+            <div class="setting-help">Scales every text in Pi mode only.</div>
+          </div>
+          <div id="cloudFontGroup" class="setting-group" style="display: none">
+            <label>CLOUD FONT FAMILY</label>
+            <select id="settingCloudFontPreset">
+              <option value="space-mono">Space Mono</option>
+              <option value="ia-writer-quattro-s">iA Writer Quattro S</option>
+              <option value="montserrat">Montserrat</option>
+              <option value="sen">Sen (Default)</option>
+              <option value="ia-writer-duo-s">iA Writer Duo S</option>
+              <option value="ibm-plex-serif">IBM Plex Serif</option>
+              <option value="ibarra-real-nova">Ibarra Real Nova</option>
+              <option value="lora">Lora</option>
+              <option value="ia-writer-mono-s">iA Writer Mono S</option>
+              <option value="marcellus">Marcellus</option>
+              <option value="custom">Custom…</option>
+            </select>
+            <input
+              id="settingCloudFontCustom"
+              type="text"
+              placeholder='"Space Mono", monospace'
+              style="display: none"
+            />
+            <div class="setting-help">
+              Font stack used only in `Cloud` mode. Presets use local embedded
+              font-faces from this project.
+            </div>
+            <label>FONT SIZE</label>
+            <div class="font-scale-controls">
+              <button
+                type="button"
+                class="font-scale-btn"
+                data-font-scale-mode="cloud"
+                data-dir="down"
+                aria-label="Decrease font size"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                class="font-scale-btn"
+                data-font-scale-mode="cloud"
+                data-dir="up"
+                aria-label="Increase font size"
+              >
+                +
+              </button>
+            </div>
+            <div class="setting-help">
+              Scales every text in Cloud mode only.
+            </div>
+          </div>
+          <div id="piSettingsGroup" class="setting-group" style="display: none">
+            <label>PI EXECUTION</label>
+            <div class="setting-help">
+              Controls how Pi is launched, where it runs, and how permission
+              prompts behave in Pi mode.
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >PI COMMAND PATH (OPTIONAL)</label
+              >
+              <input
+                id="piCommandPathInput"
+                type="text"
+                placeholder="Auto-detect from PATH"
+              />
+              <div class="setting-help">
+                Leave empty to auto-detect `pi` from PATH. Set this only if you
+                want a specific Pi binary.
+              </div>
+              <div id="piCommandPathDefault" class="setting-help"></div>
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >PI WORKING DIRECTORY</label
+              >
+              <input id="piWorkingDirInput" type="text" />
+              <div class="setting-help">
+                Default folder where Pi commands execute (for clone, build, file
+                edits, and relative paths).
+              </div>
+              <div id="piWorkingDirDefault" class="setting-help"></div>
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >SERVER PORT</label
+              >
+              <div class="setting-number">
+                <input
+                  id="piServerPortInput"
+                  type="number"
+                  min="1024"
+                  max="65535"
+                  step="1"
+                />
+                <div class="setting-number-controls">
+                  <button
+                    type="button"
+                    class="setting-number-btn"
+                    data-target="piServerPortInput"
+                    data-dir="up"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    class="setting-number-btn"
+                    data-target="piServerPortInput"
+                    data-dir="down"
+                  >
+                    −
+                  </button>
+                </div>
+              </div>
+              <div class="setting-help">
+                Localhost port used by Dive server and LaunchAgent.
+              </div>
+              <div class="setting-help">
+                Default: 8080. Changes apply after relaunching app/server.
+              </div>
+            </div>
+            <div class="setting-row-inline">
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >PI TIMEOUT (MS)</label
+                >
+                <div class="setting-number">
+                  <input
+                    id="piTimeoutMsInput"
+                    type="number"
+                    min="15000"
+                    step="1000"
+                  />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="piTimeoutMsInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="piTimeoutMsInput"
+                      data-dir="down"
+                    >
+                      −
+                    </button>
+                  </div>
+                </div>
+                <div class="setting-help">
+                  Maximum wait per Pi request before it is aborted.
+                </div>
+                <div class="setting-help">Default: 300000 ms (5 minutes).</div>
+              </div>
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >TRACE BUFFER CHARS</label
+                >
+                <div class="setting-number">
+                  <input
+                    id="piTraceLimitInput"
+                    type="number"
+                    min="1000"
+                    max="50000"
+                    step="500"
+                  />
+                  <div class="setting-number-controls">
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="piTraceLimitInput"
+                      data-dir="up"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      class="setting-number-btn"
+                      data-target="piTraceLimitInput"
+                      data-dir="down"
+                    >
+                      −
+                    </button>
+                  </div>
+                </div>
+                <div class="setting-help">
+                  Max characters retained in the execution trace panel.
+                </div>
+                <div class="setting-help">Default: 12000 chars.</div>
+              </div>
+            </div>
+            <div class="setting-row-inline">
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >PERMISSION POLICY</label
+                >
+                <select id="piPermissionPolicySelect">
+                  <option value="normal">Normal</option>
+                  <option value="strict">Strict</option>
+                </select>
+                <div class="setting-help">
+                  `Strict` enforces safer defaults (`Deny` on timeout, shorter
+                  timeout).
+                </div>
+                <div class="setting-help">Default: Normal.</div>
+              </div>
+              <div class="setting-row" style="flex: 1">
+                <label style="font-size: calc(10px * var(--font-scale, 1))"
+                  >TIMEOUT DEFAULT ACTION</label
+                >
+                <select id="piPermissionDefaultActionSelect">
+                  <option value="deny">Deny</option>
+                  <option value="allow">Allow</option>
+                </select>
+                <div class="setting-help">
+                  Action applied when a permission prompt reaches timeout.
+                </div>
+                <div class="setting-help">Default: Deny.</div>
+              </div>
+            </div>
+            <div class="setting-help">
+              Permission prompts always open on screen. The `PERMISSION` button
+              in the top bar reopens the current one if you close it.
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >PERMISSION DECISION TIMEOUT (MS, 0 = DISABLED)</label
+              >
+              <div class="setting-number">
+                <input
+                  id="piPermissionTimeoutMsInput"
+                  type="number"
+                  min="0"
+                  max="600000"
+                  step="1000"
+                />
+                <div class="setting-number-controls">
+                  <button
+                    type="button"
+                    class="setting-number-btn"
+                    data-target="piPermissionTimeoutMsInput"
+                    data-dir="up"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    class="setting-number-btn"
+                    data-target="piPermissionTimeoutMsInput"
+                    data-dir="down"
+                  >
+                    −
+                  </button>
+                </div>
+              </div>
+              <div class="setting-help">
+                Auto-applies the timeout default action after this duration. Set
+                `0` to require manual decision only.
+              </div>
+              <div class="setting-help">Default: 45000 ms.</div>
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >EXPAND THINKING PANEL BY DEFAULT</label
+              >
+              <input id="piThinkingExpandedInput" type="checkbox" />
+            </div>
+            <div class="setting-help">
+              When enabled, reasoning opens expanded instead of collapsed.
+            </div>
+            <div class="setting-help">Default: Disabled.</div>
+            <div class="setting-row-inline" style="margin-top: 6px">
+              <button id="refactored_btn_3" class="settings-action-btn">
+                SAVE PI SETTINGS
+              </button>
+              <button id="refactored_btn_4" class="settings-action-btn">
+                RELOAD
+              </button>
+            </div>
+            <div class="setting-row-inline">
+              <button id="refactored_btn_5" class="settings-action-btn">
+                RESET PI SETTINGS TO DEFAULTS
+              </button>
+            </div>
+            <div class="setting-help">
+              `SAVE` persists settings to disk. `RELOAD` pulls the last saved
+              config from server.
+            </div>
+            <div id="piRuntimeSummary"></div>
+            <label
+              style="
+                font-size: calc(10px * var(--font-scale, 1));
+                margin-top: 2px;
+              "
+              >DIVE DATA FOLDER</label
+            >
+            <div id="ollamaPiChatFolderPath"></div>
+            <div class="setting-row-inline">
+              <button id="refactored_btn_6" class="settings-action-btn">
+                OPEN FOLDER
+              </button>
+              <button id="refactored_btn_7" class="settings-action-btn">
+                COPY PATH
+              </button>
+            </div>
+            <div class="setting-help">
+              Quick access to the active Dive data folder shown above.
+            </div>
+          </div>
+
+          <div
+            id="cloudSettingsGroup"
+            class="setting-group"
+            style="display: none"
+          >
+            <label>CLOUD MODE</label>
+            <div class="setting-help">
+              Configure direct cloud model access for the independent `Cloud`
+              chat mode.
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >PROVIDER</label
+              >
+              <select id="cloudProviderSelect">
+                <option value="openai">OpenAI</option>
+                <option value="anthropic">Anthropic Claude</option>
+                <option value="mistral">Mistral</option>
+                <option value="google">Google Gemini</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >API KEY</label
+              >
+              <input
+                id="cloudApiKeyInput"
+                type="password"
+                autocomplete="off"
+                placeholder="Leave blank to keep saved key"
+              />
+              <div id="cloudApiKeyStatus" class="setting-help"></div>
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >MODEL</label
+              >
+              <input id="cloudModelInput" type="text" />
+              <div class="setting-help">
+                Enter the exact model id available to your provider account.
+              </div>
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >BASE URL</label
+              >
+              <input id="cloudBaseUrlInput" type="text" />
+              <div class="setting-help">
+                Use the provider default unless you are targeting a compatible
+                gateway.
+              </div>
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >MAX OUTPUT TOKENS</label
+              >
+              <div class="setting-number">
+                <input
+                  id="cloudMaxTokensInput"
+                  type="number"
+                  min="1"
+                  max="128000"
+                  step="128"
+                />
+                <div class="setting-number-controls">
+                  <button
+                    type="button"
+                    class="setting-number-btn"
+                    data-target="cloudMaxTokensInput"
+                    data-dir="up"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    class="setting-number-btn"
+                    data-target="cloudMaxTokensInput"
+                    data-dir="down"
+                  >
+                    −
+                  </button>
+                </div>
+              </div>
+              <div class="setting-help">Default: 2048.</div>
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))">
+                <input id="cloudAgentModeInput" type="checkbox" />
+                AGENT MODE
+              </label>
+            </div>
+            <div class="setting-help">
+              Plan-first prompting and a larger tool budget for multi-step
+              tasks. Tool calls appear as a step timeline in the chat.
+            </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >AGENT TOOL BUDGET</label
+              >
+              <div class="setting-number">
+                <input
+                  id="cloudAgentRoundsInput"
+                  type="number"
+                  min="1"
+                  max="50"
+                  step="1"
+                />
+                <div class="setting-number-controls">
+                  <button
+                    type="button"
+                    class="setting-number-btn"
+                    data-target="cloudAgentRoundsInput"
+                    data-dir="up"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    class="setting-number-btn"
+                    data-target="cloudAgentRoundsInput"
+                    data-dir="down"
+                  >
+                    −
+                  </button>
+                </div>
+              </div>
+              <div class="setting-help">
+                Maximum tool calls per request in Agent Mode. Default: 25.
+                Without Agent Mode the budget is 6.
+              </div>
+            </div>
+            <div class="setting-row-inline">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >EXPAND THINKING PANEL BY DEFAULT</label
+              >
+              <input id="cloudThinkingExpandedInput" type="checkbox" />
+            </div>
+            <div class="setting-help">
+              When enabled, reasoning opens expanded instead of collapsed.
+            </div>
+            <div class="setting-help">Default: Disabled.</div>
+            <div class="setting-row-inline" style="margin-top: 6px">
+              <button id="saveCloudSettingsBtn" class="settings-action-btn">
+                SAVE CLOUD SETTINGS
+              </button>
+              <button id="reloadCloudSettingsBtn" class="settings-action-btn">
+                RELOAD
+              </button>
+            </div>
+            <div class="setting-row-inline">
+              <button id="clearCloudApiKeyBtn" class="settings-action-btn">
+                CLEAR SAVED API KEY
+              </button>
+            </div>
+          </div>
+
+          <div id="promptSettingsGroup" class="setting-group">
+            <label>CUSTOM SYSTEM PROMPT</label>
+            <select id="settingActivePrompt">
+              <option value="">None (Built-in Default)</option>
+            </select>
+            <div class="setting-help">
+              Selecting a prompt REPLACES the entire default system prompt for
+              this mode — including its language and style rules. Tool and skill
+              instructions are added separately and are never affected. When
+              Database Context is ON, the Database prompt below is used instead.
+            </div>
+            <div style="margin-top: 8px">
+              <button id="refactored_btn_8" class="settings-action-btn">
+                + NEW PROMPT
+              </button>
+            </div>
+
+            <div
+              id="promptEditor"
+              style="
+                display: none;
+                padding-top: 12px;
+                margin-top: 12px;
+                flex-direction: column;
+                gap: 8px;
+              "
+            >
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >PROMPT NAME</label
+              >
+              <input
+                type="text"
+                id="promptName"
+                placeholder="e.g. Code Reviewer"
+                style="
+                  padding: 6px;
+                  color: var(--text-inverse);
+                  background: var(--flat-fill);
+                  border: none;
+                  font-family: inherit;
+                  font-size: calc(12px * var(--font-scale, 1));
+                  outline: none;
+                "
+              />
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >SYSTEM INSTRUCTIONS</label
+              >
+              <textarea
+                id="promptContent"
+                placeholder="Write instructions..."
+                style="
+                  height: 100px;
+                  padding: 6px;
+                  color: var(--text-inverse);
+                  background: var(--flat-fill);
+                  border: none;
+                  font-family: inherit;
+                  font-size: calc(12px * var(--font-scale, 1));
+                  resize: none;
+                  outline: none;
+                "
+              ></textarea>
+              <div style="display: flex; gap: 6px; margin-top: 4px">
+                <button
+                  id="refactored_btn_9"
+                  class="settings-action-btn"
+                  style="flex: 1"
+                >
+                  SAVE
+                </button>
+                <button
+                  id="refactored_btn_10"
+                  class="settings-action-btn"
+                  style="flex: 1; border-color: #ff4444; color: #ff4444"
+                >
+                  CANCEL
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="promptManageGroup" class="setting-group">
+            <label>MANAGE SYSTEM PROMPTS</label>
+            <div class="setting-help">
+              Click a prompt's name to edit it in the editor above; × deletes
+              it.
+            </div>
+            <div id="customPromptsList"></div>
+          </div>
+
+          <div id="systemPromptsGroup" class="setting-group">
+            <label>SYSTEM PROMPTS (EDITABLE)</label>
+            <div class="setting-help">
+              The exact base system prompts this mode sends to the model,
+              depending on the Database Context toggle. Edit and save to
+              override; Restore Default reverts to the built-in text. Tool and
+              skill instructions are appended automatically and cannot be edited
+              here. Lessons you have taught the model are appended to both.
+            </div>
+            <label style="margin-top: 10px">DATABASE DISABLED</label>
+            <textarea
+              id="systemPromptDbOff"
+              rows="10"
+              style="
+                width: 100%;
+                margin-top: 6px;
+                padding: 8px 10px;
+                background: var(--flat-fill);
+                color: var(--text-inverse);
+                border: none;
+                font-family: inherit;
+                font-size: calc(11px * var(--font-scale, 1));
+                resize: vertical;
+                outline: none;
+              "
+            ></textarea>
+            <div style="display: flex; gap: 6px; margin-top: 6px">
+              <button
+                id="systemPromptDbOffSaveBtn"
+                class="settings-action-btn"
+                style="flex: 1"
+              >
+                SAVE
+              </button>
+              <button
+                id="systemPromptDbOffResetBtn"
+                class="settings-action-btn"
+                style="flex: 1"
+              >
+                RESTORE DEFAULT
+              </button>
+            </div>
+            <label style="margin-top: 10px">DATABASE ENABLED</label>
+            <textarea
+              id="systemPromptDbOn"
+              rows="10"
+              style="
+                width: 100%;
+                margin-top: 6px;
+                padding: 8px 10px;
+                background: var(--flat-fill);
+                color: var(--text-inverse);
+                border: none;
+                font-family: inherit;
+                font-size: calc(11px * var(--font-scale, 1));
+                resize: vertical;
+                outline: none;
+              "
+            ></textarea>
+            <div style="display: flex; gap: 6px; margin-top: 6px">
+              <button
+                id="systemPromptDbOnSaveBtn"
+                class="settings-action-btn"
+                style="flex: 1"
+              >
+                SAVE
+              </button>
+              <button
+                id="systemPromptDbOnResetBtn"
+                class="settings-action-btn"
+                style="flex: 1"
+              >
+                RESTORE DEFAULT
+              </button>
+            </div>
+          </div>
+
+          <div id="builtinSkillsGroup" class="setting-group">
+            <label>NATIVE TOOLS</label>
+            <div class="setting-help">
+              Native tools come with Dive. Tools are actions the model can take,
+              such as searching the web or running a command. The model calls
+              enabled tools on its own; slash commands force a specific tool.
+              Shell Command requires explicit interactive confirmation even when
+              enabled. The INPUT toggle exposes a slash-command shortcut above
+              the composer without changing whether the tool is enabled; it is
+              saved separately for each mode.
+            </div>
+            <div id="builtinSkillsList" class="builtin-skills-list">
+              <!-- Populated dynamically via JS -->
+            </div>
+          </div>
+
+          <div id="pluginsGroup" class="setting-group">
+            <label>EXTERNAL TOOLS</label>
+            <div class="setting-help">
+              Tools you install yourself. Drop plugin folders into the plugins
+              directory, or add one from GitHub below, to add new tools and
+              slash commands. A plugin added from GitHub can be updated here,
+              without a new Dive: CHECK FOR UPDATES shows what changed, and
+              nothing is updated until you press UPDATE. Plugins are plain
+              Node.js modules with full local access: only install code you
+              trust. A broken plugin is listed with its error and never affects
+              the rest of the app.
+            </div>
+            <div
+              class="setting-help"
+              id="pluginsDirHint"
+              style="user-select: text"
+            ></div>
+            <div style="display: flex; gap: 6px; margin-top: 6px">
+              <button id="pluginsReloadBtn" class="settings-action-btn">
+                RELOAD EXTERNAL TOOLS
+              </button>
+              <button id="pluginsCheckUpdatesBtn" class="settings-action-btn">
+                CHECK FOR UPDATES
+              </button>
+            </div>
+            <div
+              id="pluginsList"
+              style="
+                display: flex;
+                flex-direction: column;
+                gap: 0;
+                margin-top: 8px;
+              "
+            ></div>
+            <div style="margin-top: 10px">
+              <label for="pluginsInstallUrl">ADD FROM GITHUB</label>
+              <div style="display: flex; gap: 6px; margin-top: 4px">
+                <input
+                  type="text"
+                  id="pluginsInstallUrl"
+                  placeholder="https://github.com/owner/repo"
+                  spellcheck="false"
+                  autocomplete="off"
+                  style="flex: 1; min-width: 0"
+                />
+                <button
+                  id="pluginsInstallBtn"
+                  class="settings-action-btn"
+                  style="flex: 0 0 auto; width: auto"
+                >
+                  ADD
+                </button>
+              </div>
+            </div>
+            <div id="pluginDraftsWrap" style="display: none; margin-top: 10px">
+              <label>DRAFTS AWAITING YOUR APPROVAL</label>
+              <div class="setting-help">
+                External tools drafted by the model. They are NOT active. Review
+                the code, then approve or delete. Approving moves the plugin
+                into the plugins directory and enables it.
+              </div>
+              <div id="pluginDraftsList"></div>
+            </div>
+          </div>
+
+          <div id="agentSkillsGroup" class="setting-group">
+            <label>AGENT SKILLS</label>
+            <div class="setting-help">
+              Skills are written instructions the model follows for a particular
+              task. A skill runs no code itself; the actions it asks for are
+              done with the tools in the TOOLS tab. Skills are folders with a
+              SKILL.md file, the format Claude Code, pi and other agents use.
+              The model sees each enabled skill's name and description, and
+              loads the full instructions when a request matches. You can also
+              start a message with /skill:name followed by your text. The
+              switches apply to this mode only.
+            </div>
+            <div
+              class="setting-help"
+              id="agentSkillsRootsHint"
+              style="user-select: text"
+            ></div>
+            <div class="setting-help" style="margin-top: 8px">
+              Extra folders to scan, one per line (for example
+              ~/.claude/skills). Shared by every mode.
+            </div>
+            <textarea
+              id="agentSkillsPaths"
+              rows="3"
+              style="width: 100%; margin-top: 6px; resize: vertical"
+              spellcheck="false"
+              aria-label="Extra Agent Skills folders, one per line"
+            ></textarea>
+            <div style="display: flex; gap: 6px; margin-top: 6px">
+              <button
+                id="agentSkillsSavePathsBtn"
+                class="settings-action-btn"
+                style="flex: 1"
+              >
+                SAVE FOLDERS
+              </button>
+              <button
+                id="agentSkillsReloadBtn"
+                class="settings-action-btn"
+                style="flex: 1"
+              >
+                RELOAD SKILLS
+              </button>
+            </div>
+            <div
+              id="agentSkillsList"
+              style="
+                display: flex;
+                flex-direction: column;
+                gap: 0;
+                margin-top: 8px;
+              "
+            ></div>
+          </div>
+
+          <div id="lessonsGroup" class="setting-group">
+            <label id="lessonsLabel">LESSONS</label>
+            <div class="setting-help">
+              Standing instructions the model has learned (via the
+              remember_lesson tool or /remember) or that you write here yourself
+              — one lesson per line. Every non-empty line is added to the system
+              prompt of this mode's chats. Lessons are strictly per-mode
+              (~/dive/lessons) and never shared between modes; Pi is excluded —
+              it uses its own AGENTS.md context system.
+            </div>
+            <textarea
+              id="lessonsTextarea"
+              rows="8"
+              style="width: 100%; margin-top: 8px; resize: vertical"
+              spellcheck="false"
+            ></textarea>
+            <button
+              id="lessonsSaveBtn"
+              class="settings-action-btn"
+              style="margin-top: 6px"
+            >
+              SAVE LESSONS
+            </button>
+          </div>
+
+          <div id="customSkillsGroup" class="setting-group">
+            <label>MANAGE CUSTOM TOOLS</label>
+            <div class="setting-help">
+              Define your own tools as a shell command or a piece of JavaScript.
+              They run locally and go through the app's safety checks.
+            </div>
+            <button
+              id="refactored_btn_11"
+              class="settings-action-btn"
+              style="margin-top: 6px"
+            >
+              ADD NEW TOOL
+            </button>
+            <div
+              id="customSkillsEditor"
+              style="
+                display: none;
+                flex-direction: column;
+                gap: 8px;
+                margin-top: 10px;
+                padding: 8px;
+              "
+            >
+              <input
+                id="skillName"
+                type="text"
+                placeholder="Tool Name (e.g. fetch_weather)"
+              />
+              <input id="skillDesc" type="text" placeholder="Description" />
+              <select id="skillType">
+                <option value="shell">Shell Command</option>
+                <option value="javascript">Javascript (Node)</option>
+              </select>
+              <textarea
+                id="skillCode"
+                rows="4"
+                placeholder="Code or Shell Command"
+              ></textarea>
+              <div style="display: flex; gap: 8px">
+                <button
+                  id="refactored_btn_12"
+                  class="settings-action-btn"
+                  style="flex: 1"
+                >
+                  SAVE
+                </button>
+                <button
+                  id="refactored_btn_13"
+                  class="settings-action-btn"
+                  style="flex: 1; border-color: #ff4444; color: #ff4444"
+                >
+                  CANCEL
+                </button>
+              </div>
+            </div>
+            <div id="customSkillsList" style="margin-top: 10px"></div>
+          </div>
+          <div id="mcpSettingsGroup" class="setting-group">
+            <label>MCP SERVERS</label>
+            <div class="setting-help">
+              Configure external Model Context Protocol servers (like Postgres,
+              GitHub, etc.) in JSON format to grant the active mode access to
+              their tools. Each mode keeps its own clients.
+            </div>
+            <textarea
+              id="mcpConfigArea"
+              rows="12"
+              placeholder='{&#10;  "mcpServers": {&#10;    "sqlite": {&#10;      "command": "uvx",&#10;      "args": ["mcp-server-sqlite", "--db-path", "~/test.db"]&#10;    }&#10;  }&#10;}'
+              style="
+                width: 100%;
+                margin-top: 8px;
+                resize: vertical;
+                white-space: pre;
+              "
+              spellcheck="false"
+              aria-label="MCP servers configuration (JSON)"
+            ></textarea>
+            <div
+              id="mcpActiveList"
+              style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap"
+            ></div>
+            <div style="display: flex; gap: 6px; margin-top: 6px">
+              <button
+                id="saveMcpBtn"
+                class="settings-action-btn"
+                style="flex: 1"
+              >
+                SAVE & RESTART SERVERS
+              </button>
+              <button
+                id="purgeMcpBtn"
+                class="settings-action-btn"
+                style="flex: 1; border-color: #ff4444; color: #ff4444"
+              >
+                DELETE DOWNLOADS
+              </button>
+            </div>
+            <div
+              id="mcpStatus"
+              style="
+                margin-top: 6px;
+                font-size: calc(10px * var(--font-scale, 1));
+                color: var(--text-inverse);
+                font-weight: bold;
+              "
+            ></div>
+          </div>
+          <div id="bookSearchConfigGroup" class="setting-group">
+            <label>BOOK SEARCH PROVIDERS</label>
+            <div class="setting-help">
+              The book search tool runs Global Book Search's own search code:
+              every source at once, then the chosen edition looked up by ISBN in
+              the others to fill the gaps. Goodreads and Open Library need no
+              setup. Google Books works without a key until its shared daily
+              quota runs out; a free key gives you your own. StoryGraph needs
+              your login, and Hardcover and LibraryThing a token. The Calibre
+              fields point the tool at your calibre-server.
+            </div>
+            <label style="font-size: calc(10px * var(--font-scale, 1))"
+              >GOOGLE BOOKS API KEY (optional)</label
+            >
+            <input id="bookSearchGoogleKey" type="password" />
+            <label style="font-size: calc(10px * var(--font-scale, 1))"
+              >STORYGRAPH SESSION COOKIE (_storygraph_session)</label
+            >
+            <input
+              id="bookSearchStorygraphSession"
+              type="password"
+              autocomplete="off"
+            />
+            <label style="font-size: calc(10px * var(--font-scale, 1))"
+              >STORYGRAPH REMEMBER-ME COOKIE (remember_user_token)</label
+            >
+            <input
+              id="bookSearchStorygraphRemember"
+              type="password"
+              autocomplete="off"
+            />
+            <details class="setting-help">
+              <summary>How to get the StoryGraph cookies</summary>
+              StoryGraph has no public API and refuses searches that are not
+              signed in, so the tool uses your own login. Both values are sent
+              only to app.thestorygraph.com.
+              <ol
+                style="list-style: decimal; padding-left: 18px; margin: 6px 0"
+              >
+                <li>
+                  Sign in at app.thestorygraph.com with Remember me ticked.
+                </li>
+                <li>
+                  Open the browser's developer tools (Cmd+Option+I on a Mac, F12
+                  elsewhere). Chrome, Edge or Brave: Application → Cookies →
+                  https://app.thestorygraph.com. Firefox: Storage → Cookies.
+                  Safari: turn on Settings → Advanced → Show features for web
+                  developers, then Develop → Show Web Inspector → Storage →
+                  Cookies.
+                </li>
+                <li>
+                  Copy the values of _storygraph_session and remember_user_token
+                  into the two fields above, then Save. A value pasted with its
+                  name in front is accepted too.
+                </li>
+              </ol>
+              When StoryGraph stops answering, the login has expired: copy fresh
+              values the same way.
+            </details>
+            <label style="font-size: calc(10px * var(--font-scale, 1))"
+              >HARDCOVER API TOKEN</label
+            >
+            <input id="bookSearchHardcoverToken" type="password" />
+            <label style="font-size: calc(10px * var(--font-scale, 1))"
+              >LIBRARYTHING TALPA TOKEN</label
+            >
+            <input id="bookSearchLibrarythingToken" type="password" />
+            <label style="font-size: calc(10px * var(--font-scale, 1))"
+              >CALIBRE SERVER URL</label
+            >
+            <input
+              id="bookSearchCalibreUrl"
+              type="text"
+              placeholder="e.g. http://[..] (8080 is Dive's own port)"
+            />
+            <label style="font-size: calc(10px * var(--font-scale, 1))"
+              >CALIBRE LIBRARY ID (optional)</label
+            >
+            <input id="bookSearchCalibreLibrary" type="text" />
+            <button id="saveBookSearchConfigBtn" class="settings-action-btn">
+              Save book search settings
+            </button>
+          </div>
+          <div class="settings-footer">
+            <div class="about-grid">
+              <div class="about-label">Author</div>
+              <div class="about-value">DuckTapeKiller</div>
+
+              <div class="about-label">Github</div>
+              <div class="about-value">
+                <a
+                  href="https://github.com/DuckTapeKiller/dive"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >DuckTapeKiller/dive</a
+                >
+              </div>
+
+              <div class="about-label">Version</div>
+              <div class="about-value" id="app-version-label">...</div>
+
+              <div class="about-label">Donate</div>
+              <div class="about-value">
+                <a
+                  href="https://ko-fi.com/ducktapekiller"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >ko-fi.com/ducktapekiller</a
+                >
+              </div>
+            </div>
+            <div id="languageToolGroup" class="setting-group">
+              <label>LANGUAGETOOL</label>
+              <div class="setting-help">
+                Grammar and spelling checks in the message box, notes, saved
+                prompts, system prompts and lessons, done by your own
+                LanguageTool server. Click an underlined word for suggestions.
+              </div>
+              <div class="setting-row-inline">
+                <label style="font-size: calc(10px * var(--font-scale, 1))">
+                  <input id="languageToolEnabledInput" type="checkbox" />
+                  CHECK TEXT AS I TYPE
+                </label>
+              </div>
+              <label>SERVER URL</label>
+              <input
+                id="languageToolServerUrl"
+                type="text"
+                spellcheck="false"
+                placeholder="http://[..]"
+              />
+              <label>LANGUAGE</label>
+              <select id="languageToolLanguageSelect">
+                <option value="auto">Auto-detect</option>
+                <option value="en-GB">English (British)</option>
+                <option value="en-US">English (American)</option>
+                <option value="es">Spanish</option>
+                <option value="ca-ES">Catalan</option>
+                <option value="fr">French</option>
+                <option value="de-DE">German</option>
+                <option value="it">Italian</option>
+                <option value="pt-PT">Portuguese (Portugal)</option>
+                <option value="pt-BR">Portuguese (Brazil)</option>
+                <option value="nl">Dutch</option>
+              </select>
+              <label>AUTO-DETECT VARIANTS</label>
+              <input
+                id="languageToolVariantsInput"
+                type="text"
+                spellcheck="false"
+                placeholder="en-GB,es-ES"
+              />
+              <div class="setting-help">
+                Which variant auto-detect picks for a language it recognises,
+                comma-separated (en-GB, en-US, es-ES, pt-PT…).
+              </div>
+              <label>SPELLING CHECKED BY</label>
+              <select id="languageToolSpellingSelect">
+                <option value="languagetool">LanguageTool</option>
+                <option value="system">System spellchecker</option>
+                <option value="both">Both</option>
+              </select>
+              <div class="setting-help">
+                The system spellchecker is the one macOS uses everywhere, with
+                the words you have taught it. With LanguageTool it is off in the
+                boxes LanguageTool checks; with the system spellchecker,
+                LanguageTool keeps grammar and style; with both, a misspelt word
+                can be underlined twice.
+              </div>
+              <button
+                id="languageToolTestBtn"
+                type="button"
+                class="settings-action-btn"
+              >
+                Test connection
+              </button>
+              <div id="languageToolStatus" class="setting-help"></div>
+              <label>PERSONAL DICTIONARY</label>
+              <textarea
+                id="languageToolDictionary"
+                rows="4"
+                spellcheck="false"
+                style="width: 100%; resize: vertical"
+              ></textarea>
+              <label>DISABLED RULES</label>
+              <textarea
+                id="languageToolDisabledRules"
+                rows="3"
+                spellcheck="false"
+                style="width: 100%; resize: vertical"
+              ></textarea>
+              <div class="setting-help">
+                One word or rule ID per line. ADD TO DICTIONARY and DISABLE RULE
+                in the suggestions add to these lists; delete a line to undo.
+              </div>
+            </div>
+            <div id="diagnosticsGroup" class="setting-group">
+              <label>DIAGNOSTICS</label>
+              <div class="setting-help">
+                Environment, startup timings, per-mode state and recent errors.
+                Paste this when reporting a bug or a slow startup.
+              </div>
+              <textarea
+                id="diagnosticsOutput"
+                readonly
+                spellcheck="false"
+                style="
+                  width: 100%;
+                  min-height: 180px;
+                  font-family: monospace;
+                  font-size: calc(10px * var(--font-scale, 1));
+                  white-space: pre;
+                  overflow: auto;
+                "
+              ></textarea>
+              <div style="display: flex; gap: 6px; margin-top: 6px">
+                <button
+                  id="diagnosticsCopyBtn"
+                  type="button"
+                  class="settings-action-btn"
+                >
+                  Copy
+                </button>
+                <button
+                  id="diagnosticsRefreshBtn"
+                  type="button"
+                  class="settings-action-btn"
+                >
+                  Refresh
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="appDialogModal" class="app-dialog-overlay" aria-hidden="true">
+      <div
+        class="app-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="appDialogTitle"
+        aria-describedby="appDialogMessage"
+      >
+        <h2 id="appDialogTitle" class="app-dialog-title">Notice</h2>
+        <div id="appDialogMessage" class="app-dialog-message"></div>
+        <div class="app-dialog-actions">
+          <button id="appDialogCancelBtn" class="app-dialog-btn" type="button">
+            CANCEL
+          </button>
+          <button
+            id="appDialogConfirmBtn"
+            class="app-dialog-btn primary"
+            type="button"
+          >
+            OK
+          </button>
+        </div>
+      </div>
+    </div>
+    <div
+      id="piPermissionModal"
+      style="
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(0, 0, 0, 0.85);
+        z-index: 10000;
+        align-items: center;
+        justify-content: center;
+      "
+    >
+      <div
+        style="
+          background: var(--bg-inverse);
+          color: var(--text-inverse);
+          width: 92%;
+          max-width: 560px;
+          padding: 18px;
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        "
+      >
+        <h2
+          id="piPermissionTitle"
+          style="
+            font-size: calc(14px * var(--font-scale, 1));
+            font-weight: bold;
+            margin: 0;
+            font-family: inherit;
+          "
+        >
+          Permission Request
+        </h2>
+        <pre
+          id="piPermissionMessage"
+          style="
+            margin: 0;
+            padding: 10px;
+            max-height: 220px;
+            overflow: auto;
+            background: rgba(0, 0, 0, 0.08);
+            border: var(--border-width) solid var(--text-inverse);
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-size: calc(11px * var(--font-scale, 1));
+            font-family: inherit;
+          "
+        ></pre>
+        <input
+          id="piPermissionInput"
+          style="
+            display: none;
+            padding: 8px;
+            border: none;
+            color: var(--text-inverse);
+            background: var(--flat-fill);
+            font-family: inherit;
+            font-size: calc(12px * var(--font-scale, 1));
+            outline: none;
+          "
+        />
+        <textarea
+          id="piPermissionEditor"
+          style="
+            display: none;
+            min-height: 140px;
+            max-height: 260px;
+            resize: vertical;
+            padding: 8px;
+            border: none;
+            color: var(--text-inverse);
+            background: var(--flat-fill);
+            font-family: inherit;
+            font-size: calc(12px * var(--font-scale, 1));
+            outline: none;
+          "
+        ></textarea>
+        <div
+          id="piPermissionOptions"
+          style="display: flex; flex-wrap: wrap; gap: 8px"
+        ></div>
+        <!-- Sibling of the options row, not a child: rendering the buttons
+             wipes that container's contents. -->
+        <div
+          id="piPermissionCountdown"
+          style="
+            display: none;
+            margin: 0;
+            font-size: calc(10px * var(--font-scale, 1));
+            letter-spacing: 0.5px;
+            opacity: 0.75;
+          "
+        ></div>
+      </div>
+    </div>
+    <!-- Shown while files are dragged over the window (see setupFileDrop). -->
+    <div id="dropOverlay"><span>DROP FILES TO ATTACH</span></div>
+    <script [..] src="/assets/js/00-modes.js"></script>
+    <script [..] src="/assets/js/01-core.js"></script>
+    <script [..] src="/assets/js/02-notes.js"></script>
+    <script [..] src="/assets/js/03-theme.js"></script>
+    <script [..] src="/assets/js/04-local-models.js"></script>
+    <script [..] src="/assets/js/05-history.js"></script>
+    <script [..] src="/assets/js/06-pi.js"></script>
+    <script [..] src="/assets/js/07-chat.js"></script>
+    <script [..] src="/assets/js/09-languagetool.js"></script>
+  </body>
+</html>

@@ -10,3 +10,6 @@ package-lock.json
 # Generated from the Global Book Search plugin (scripts/build-book-sources.mjs).
 skills/books/global-book-search.js
 .husky/_
+# The Rust port: recorded cases are compared byte for byte, and the generated
+# bindings keep the form their tool wrote.
+rust

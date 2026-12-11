@@ -1,0 +1,1 @@
+{"models":[{"name":"fake-model","model":"fake-model","details":{"family":"fake","parameter_size":"1B","quantization_level":"Q4"}}]}

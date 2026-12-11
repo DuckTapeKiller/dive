@@ -1,0 +1,19 @@
+[request]
+method = "POST"
+path = "/api/llamacpp/stream"
+body = '{"message":"Explícame en una frase qué es un ñandú. 😀","model":"fake-model","history":[{"role":"user","content":"Hola, ¿qué tal?"},{"role":"assistant","content":"¡Muy bien! ¿En qué te ayudo?"}],"saveConv":"conv-llamacpp-es","convTitle":"Ñandú llama","mode":"llamacpp","nativeTools":true}'
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+cache-control = "no-cache, no-transform"
+content-security-policy = "default-src 'self'; script-src 'self' '[..]'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' http://[..] http://[..];"
+content-type = "application/x-ndjson; charset=utf-8"
+x-accel-buffering = "no"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

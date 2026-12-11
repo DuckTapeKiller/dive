@@ -1,0 +1,1 @@
+{"mode":"ollama","directory":"[..]/home/dive/skills","pathsFile":"[..]/home/dive/skill-paths.json","paths":[],"roots":[{"path":"[..]/home/dive/skills","source":"dive","configured":null,"exists":false},{"path":"[..]/home/.agents/skills","source":"agents","configured":null,"exists":false}],"skills":[],"diagnostics":[]}
