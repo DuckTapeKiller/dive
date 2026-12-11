@@ -576,3 +576,68 @@ test("/api/cloud/chat/stream: deleting a conversation mid-turn does not resurrec
     "a cloud conversation deleted mid-turn came back when the turn finished",
   );
 });
+
+test("/api/chat/stream sends the turn when the question's language is not detected", async () => {
+  // "hi" is too short for the language detector, so no reply-language line is
+  // added and the message list comes back as the very array it was given.
+  // Emptying that array before copying from it sent the model nothing at all:
+  // no question, no history, no lessons.
+  script = { kind: "text", chunks: ["ok"] };
+  seen = [];
+  const res = await post("/api/chat/stream", {
+    message: "hi",
+    history: [
+      { role: "user", content: "earlier question" },
+      { role: "assistant", content: "earlier answer" },
+    ],
+    model: "fake-model",
+    saveConv: "undetected-language",
+    convTitle: "Undetected",
+  });
+  assert.strictEqual(res.status, 200);
+  await readEvents(res);
+
+  const chat = seen.find((s) => s.url.startsWith("/api/chat"));
+  assert.ok(chat, "the upstream model was never called");
+  const turn = (chat.body.messages || [])
+    .filter((m) => m.role !== "system")
+    .map((m) => [m.role, m.content]);
+  assert.deepStrictEqual(
+    turn,
+    [
+      ["user", "earlier question"],
+      ["assistant", "earlier answer"],
+      ["user", "hi"],
+    ],
+    "the model did not receive the conversation",
+  );
+});
+
+// A request is marked destroyed as soon as its body has been read, so
+// `req.destroyed` cannot tell a client that left from one still waiting. The
+// handlers below used it for that, and answered nothing when they failed: the
+// caller waited for ever. The timeout turns that wait into a failure.
+test("/api/chat answers with an error when the model's reply cannot be read", async () => {
+  script = { kind: "malformed" };
+  seen = [];
+  const res = await fetch(`${BASE}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "hi", history: [], model: "fake-model" }),
+    signal: AbortSignal.timeout(5000),
+  });
+  assert.strictEqual(res.status, 500);
+  assert.match((await res.json()).error, /Ollama parse error/);
+});
+
+test("/api/pi answers with an error when the turn cannot start", async () => {
+  // An over-long conversation ID is refused before any Pi process is started.
+  const res = await fetch(`${BASE}/api/pi`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "hi", saveConv: "x".repeat(201) }),
+    signal: AbortSignal.timeout(5000),
+  });
+  assert.strictEqual(res.status, 400);
+  assert.match((await res.json()).error, /Invalid Pi conversation ID/);
+});

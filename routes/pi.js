@@ -3180,7 +3180,9 @@ function createPiDomain(deps) {
           ...(libraryError ? { libraryError } : {}),
         });
       } catch (e) {
-        if (req.destroyed) {
+        // `req.destroyed` is true as soon as the body has been read; the
+        // socket says whether the client is still there to be answered.
+        if (req.socket?.destroyed) {
           console.log(
             "Request was destroyed (aborted). Skipping error response.",
           );
@@ -3244,7 +3246,9 @@ function createPiDomain(deps) {
         const result = await waitForPiSessionStep(session);
         send(200, result);
       } catch (e) {
-        if (req.destroyed) {
+        // `req.destroyed` is true as soon as the body has been read; the
+        // socket says whether the client is still there to be answered.
+        if (req.socket?.destroyed) {
           console.log(
             "Request was destroyed (aborted). Skipping error response.",
           );

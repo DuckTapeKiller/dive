@@ -99,6 +99,16 @@ function withLeadingSystemText(messages, text) {
   return copy;
 }
 
+// Replaces the contents of `messages` with `next`, in place. `next` may be
+// `messages` itself: the helpers that add to a message list return the array
+// they were given when they have nothing to add, so it is copied before
+// `messages` is emptied. Emptying first sent the model no messages at all.
+function replaceMessages(messages, next) {
+  const copy = Array.from(next);
+  messages.length = 0;
+  messages.push(...copy);
+}
+
 // Skills the exact-repeat loop guard must not block: agent sessions
 // legitimately call these many times with identical arguments (plan updates,
 // playback controls, clock reads).
@@ -3063,8 +3073,7 @@ module.exports = function createChatDomain(deps) {
             messages,
             attachmentImages,
           );
-          messages.length = 0;
-          messages.push(...withNotice);
+          replaceMessages(messages, withNotice);
         }
 
         if (isSkillSlashCommand(slashCommand)) {
@@ -3171,8 +3180,7 @@ module.exports = function createChatDomain(deps) {
               : messages,
             askedLanguage,
           );
-          messages.length = 0;
-          messages.push(...named);
+          replaceMessages(messages, named);
         }
         // One reply from Ollama without tools or streaming, for the rewrite.
         const ollamaOnce = (oneShotMessages) =>
@@ -3698,7 +3706,10 @@ module.exports = function createChatDomain(deps) {
         );
         send(200, { response });
       } catch (e) {
-        if (req.destroyed) {
+        // The connection, not the request: `req.destroyed` is already true
+        // once the body has been read, so it took every failure for an abort
+        // and the caller was left waiting for an answer that never came.
+        if (req.socket?.destroyed) {
           console.log(
             "Request was destroyed (aborted). Skipping error response.",
           );
