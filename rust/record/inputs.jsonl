@@ -1,0 +1,77 @@
+{"name": "001-version", "method": "GET", "path": "/api/version"}
+{"name": "002-index", "method": "GET", "path": "/"}
+{"name": "003-asset-js", "method": "GET", "path": "/assets/js/00-modes.js"}
+{"name": "004-asset-missing", "method": "GET", "path": "/assets/no-such-file.js"}
+{"name": "006-ui-settings", "method": "GET", "path": "/api/ui/settings"}
+{"name": "007-ollama-settings", "method": "GET", "path": "/api/ollama/settings"}
+{"name": "008-local-models-settings", "method": "GET", "path": "/api/local-models/settings"}
+{"name": "009-cloud-settings", "method": "GET", "path": "/api/cloud/settings"}
+{"name": "010-prompts", "method": "GET", "path": "/api/prompts"}
+{"name": "011-system-prompts", "method": "GET", "path": "/api/system-prompts"}
+{"name": "012-mcp-config", "method": "GET", "path": "/api/mcp/config?mode=ollama"}
+{"name": "013-book-search-config", "method": "GET", "path": "/api/book-search/config"}
+{"name": "014-lessons", "method": "GET", "path": "/api/lessons?mode=ollama"}
+{"name": "015-notes-list", "method": "GET", "path": "/api/notes/list"}
+{"name": "016-notes", "method": "GET", "path": "/api/notes"}
+{"name": "017-media-downloads", "method": "GET", "path": "/api/media/downloads"}
+{"name": "018-languagetool-settings", "method": "GET", "path": "/api/languagetool/settings"}
+{"name": "019-plugins", "method": "GET", "path": "/api/plugins"}
+{"name": "020-plugin-drafts", "method": "GET", "path": "/api/plugins/drafts"}
+{"name": "021-custom-skills", "method": "GET", "path": "/api/custom-skills"}
+{"name": "022-agent-skills", "method": "GET", "path": "/api/agent-skills?mode=ollama"}
+{"name": "023-skills-settings-ollama", "method": "GET", "path": "/api/ollama/skills/settings?mode=ollama"}
+{"name": "024-skills-settings-llamacpp", "method": "GET", "path": "/api/ollama/skills/settings?mode=llamacpp"}
+{"name": "025-conversations-empty", "method": "GET", "path": "/api/conversations"}
+{"name": "026-conversation-missing", "method": "GET", "path": "/api/conversations/id/no-such-conversation"}
+{"name": "027-library-settings", "method": "GET", "path": "/api/library/settings"}
+{"name": "028-library-config", "method": "GET", "path": "/api/library/config"}
+{"name": "029-library-status", "method": "GET", "path": "/api/library/status"}
+{"name": "030-library-index-errors", "method": "GET", "path": "/api/library/index/errors"}
+{"name": "031-pi-settings", "method": "GET", "path": "/api/pi/settings"}
+{"name": "032-attachment-missing", "method": "GET", "path": "/api/attachments/no-such-file.png"}
+{"name": "033-unknown-route", "method": "GET", "path": "/api/no-such-route"}
+{"name": "034-version-wrong-method", "method": "POST", "path": "/api/version", "headers": {"Content-Type": "application/json"}, "body": "{}"}
+{"name": "100-ui-settings-save", "method": "POST", "path": "/api/ui/settings", "headers": {"Content-Type": "application/json"}, "body": "{\"settings\":{\"palettes\":{\"ollama\":\"nordic\"},\"defaultMode\":\"cloud\"}}"}
+{"name": "101-ui-settings-read", "method": "GET", "path": "/api/ui/settings"}
+{"name": "102-ui-settings-array", "method": "POST", "path": "/api/ui/settings", "headers": {"Content-Type": "application/json"}, "body": "[1,2]"}
+{"name": "103-ui-settings-bad-json", "method": "POST", "path": "/api/ui/settings", "headers": {"Content-Type": "application/json"}, "body": "{not json"}
+{"name": "110-prompts-save", "method": "POST", "path": "/api/prompts", "headers": {"Content-Type": "application/json"}, "body": "[{\"id\":\"p1\",\"name\":\"Resumen\",\"content\":\"Resume el texto en español: añade viñetas y una conclusión.\"}]"}
+{"name": "111-prompts-read", "method": "GET", "path": "/api/prompts"}
+{"name": "112-prompts-not-array", "method": "POST", "path": "/api/prompts", "headers": {"Content-Type": "application/json"}, "body": "{\"id\":\"x\"}"}
+{"name": "113-prompts-bad-item", "method": "POST", "path": "/api/prompts", "headers": {"Content-Type": "application/json"}, "body": "[{\"id\":1}]"}
+{"name": "120-lessons-save", "method": "POST", "path": "/api/lessons", "headers": {"Content-Type": "application/json"}, "body": "{\"mode\":\"ollama\",\"text\":\"Responde siempre en español. Niño, café, über, 日本語, 😀.\"}"}
+{"name": "121-lessons-read", "method": "GET", "path": "/api/lessons?mode=ollama"}
+{"name": "122-lessons-no-text", "method": "POST", "path": "/api/lessons", "headers": {"Content-Type": "application/json"}, "body": "{\"mode\":\"ollama\"}"}
+{"name": "130-note-create", "method": "POST", "path": "/api/notes/create", "headers": {"Content-Type": "application/json"}, "body": "{\"title\":\"Lista de la compra\"}"}
+{"name": "131-notes-list", "method": "GET", "path": "/api/notes/list"}
+{"name": "132-notes-save", "method": "POST", "path": "/api/notes", "headers": {"Content-Type": "application/json"}, "body": "{\"text\":\"Texto sin nombre: canción, ¿cómo estás? 😀\"}"}
+{"name": "133-notes-read", "method": "GET", "path": "/api/notes"}
+{"name": "134-notes-no-text", "method": "POST", "path": "/api/notes", "headers": {"Content-Type": "application/json"}, "body": "{}"}
+{"name": "135-note-delete-missing", "method": "POST", "path": "/api/notes/delete", "headers": {"Content-Type": "application/json"}, "body": "{\"name\":\"no-such-note\"}"}
+{"name": "136-note-rename-missing", "method": "POST", "path": "/api/notes/rename", "headers": {"Content-Type": "application/json"}, "body": "{\"name\":\"no-such-note\",\"title\":\"Otro título\"}"}
+{"name": "140-security-event", "method": "POST", "path": "/api/security-event", "headers": {"Content-Type": "application/json"}, "body": "{\"event\":\"user_action\",\"details\":{\"what\":\"recording\"}}"}
+{"name": "141-security-event-unknown", "method": "POST", "path": "/api/security-event", "headers": {"Content-Type": "application/json"}, "body": "{\"event\":\"nope\"}"}
+{"name": "142-security-event-empty", "method": "POST", "path": "/api/security-event", "headers": {"Content-Type": "application/json"}, "body": "{}"}
+{"name": "200-models", "method": "GET", "path": "/api/models"}
+{"name": "201-model-info", "method": "GET", "path": "/api/models/info?model=fake-model"}
+{"name": "202-model-info-no-model", "method": "GET", "path": "/api/models/info"}
+{"name": "203-lmstudio-models", "method": "GET", "path": "/api/lmstudio/models"}
+{"name": "204-llamacpp-models", "method": "GET", "path": "/api/llamacpp/models"}
+{"name": "210-chat-stream-minimal", "method": "POST", "path": "/api/chat/stream", "headers": {"Content-Type": "application/json"}, "body": "{\"message\":\"hi\",\"history\":[],\"model\":\"fake-model\",\"saveConv\":\"conv-minimal\",\"convTitle\":\"Stream\"}"}
+{"name": "211-chat-stream-ollama", "method": "POST", "path": "/api/chat/stream", "headers": {"Content-Type": "application/json"}, "body": "{\"message\":\"Explícame en una frase qué es un ñandú. 😀\",\"model\":\"fake-model\",\"history\":[{\"role\":\"user\",\"content\":\"Hola, ¿qué tal?\"},{\"role\":\"assistant\",\"content\":\"¡Muy bien! ¿En qué te ayudo?\"}],\"saveConv\":\"conv-ollama-es\",\"convTitle\":\"Ñandú\",\"mode\":\"ollama\",\"nativeTools\":true}"}
+{"name": "212-chat-stream-ollama-xml-tools", "method": "POST", "path": "/api/chat/stream", "headers": {"Content-Type": "application/json"}, "body": "{\"message\":\"Explícame en una frase qué es un ñandú. 😀\",\"model\":\"fake-model\",\"history\":[{\"role\":\"user\",\"content\":\"Hola, ¿qué tal?\"},{\"role\":\"assistant\",\"content\":\"¡Muy bien! ¿En qué te ayudo?\"}],\"saveConv\":\"conv-ollama-xml\",\"convTitle\":\"Ñandú XML\",\"mode\":\"ollama\",\"nativeTools\":false}"}
+{"name": "213-chat-ollama-not-streamed", "method": "POST", "path": "/api/chat", "headers": {"Content-Type": "application/json"}, "body": "{\"message\":\"Explícame en una frase qué es un ñandú. 😀\",\"model\":\"fake-model\",\"history\":[{\"role\":\"user\",\"content\":\"Hola, ¿qué tal?\"},{\"role\":\"assistant\",\"content\":\"¡Muy bien! ¿En qué te ayudo?\"}],\"saveConv\":\"conv-ollama-plain\",\"convTitle\":\"Ñandú sin stream\",\"mode\":\"ollama\"}"}
+{"name": "214-chat-stream-bad-json", "method": "POST", "path": "/api/chat/stream", "headers": {"Content-Type": "application/json"}, "body": "{not json"}
+{"name": "215-chat-stream-first-turn", "method": "POST", "path": "/api/chat/stream", "headers": {"Content-Type": "application/json"}, "body": "{\"message\":\"Explícame en una frase qué es un ñandú. 😀\",\"model\":\"fake-model\",\"history\":[],\"saveConv\":\"conv-first-turn\",\"convTitle\":\"Primer turno\",\"mode\":\"ollama\",\"nativeTools\":true}"}
+{"name": "216-chat-stream-hi-with-mode", "method": "POST", "path": "/api/chat/stream", "headers": {"Content-Type": "application/json"}, "body": "{\"message\":\"hi\",\"model\":\"fake-model\",\"history\":[],\"saveConv\":\"conv-hi-mode\",\"convTitle\":\"Hi\",\"mode\":\"ollama\",\"nativeTools\":true}"}
+{"name": "220-chat-stream-lmstudio", "method": "POST", "path": "/api/lmstudio/stream", "headers": {"Content-Type": "application/json"}, "body": "{\"message\":\"Explícame en una frase qué es un ñandú. 😀\",\"model\":\"fake-model\",\"history\":[{\"role\":\"user\",\"content\":\"Hola, ¿qué tal?\"},{\"role\":\"assistant\",\"content\":\"¡Muy bien! ¿En qué te ayudo?\"}],\"saveConv\":\"conv-lmstudio-es\",\"convTitle\":\"Ñandú LM\",\"mode\":\"lmstudio\",\"nativeTools\":true}"}
+{"name": "230-chat-stream-llamacpp", "method": "POST", "path": "/api/llamacpp/stream", "headers": {"Content-Type": "application/json"}, "body": "{\"message\":\"Explícame en una frase qué es un ñandú. 😀\",\"model\":\"fake-model\",\"history\":[{\"role\":\"user\",\"content\":\"Hola, ¿qué tal?\"},{\"role\":\"assistant\",\"content\":\"¡Muy bien! ¿En qué te ayudo?\"}],\"saveConv\":\"conv-llamacpp-es\",\"convTitle\":\"Ñandú llama\",\"mode\":\"llamacpp\",\"nativeTools\":true}"}
+{"name": "240-chat-stream-cloud", "method": "POST", "path": "/api/cloud/chat/stream", "headers": {"Content-Type": "application/json"}, "body": "{\"message\":\"Explícame en una frase qué es un ñandú. 😀\",\"model\":\"fake-model\",\"history\":[{\"role\":\"user\",\"content\":\"Hola, ¿qué tal?\"},{\"role\":\"assistant\",\"content\":\"¡Muy bien! ¿En qué te ayudo?\"}],\"saveConv\":\"conv-cloud-es\",\"convTitle\":\"Ñandú cloud\",\"mode\":\"cloud\"}"}
+{"name": "250-conversations-after", "method": "GET", "path": "/api/conversations"}
+{"name": "251-conversation-read", "method": "GET", "path": "/api/conversations/id/conv-ollama-es"}
+{"name": "252-conversation-delete", "method": "DELETE", "path": "/api/conversations/id/conv-ollama-es"}
+{"name": "253-conversation-read-deleted", "method": "GET", "path": "/api/conversations/id/conv-ollama-es"}
+{"name": "254-conversations-delete-mode", "method": "DELETE", "path": "/api/conversations?mode=lmstudio"}
+{"name": "255-conversations-final", "method": "GET", "path": "/api/conversations"}
+{"name": "990-ollama-settings-save", "method": "POST", "path": "/api/ollama/settings", "headers": {"Content-Type": "application/json"}, "body": "{\"baseUrl\":\"http://127.0.0.1:9\"}"}
+{"name": "991-ollama-settings-read", "method": "GET", "path": "/api/ollama/settings"}

@@ -1,0 +1,4 @@
+http POST http://sink/api/chat
+content-type: application/json
+
+{"model":"fake-model","messages":[{"role":"user","content":"Hola, ¿qué tal?"},{"role":"assistant","content":"¡Muy bien! ¿En qué te ayudo?"},{"role":"user","content":"Explícame en una frase qué es un ñandú. 😀"}],"stream":false}

@@ -1,0 +1,13 @@
+[request]
+method = "GET"
+path = "/assets/no-such-file.js"
+
+[response]
+status = 404
+optional_headers = []
+
+[response.headers]
+content-security-policy = "default-src 'self'; script-src 'self' '[..]'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' http://[..] http://[..];"
+content-type = "text/plain; charset=utf-8"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

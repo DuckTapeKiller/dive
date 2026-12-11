@@ -1,0 +1,267 @@
+{"fn":"buildForcedSkillToolCall","args":[{}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":"b"},"x"],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[[]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[0],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[["a",1],{"$undefined":true}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{},0],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[["a",1],{}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[true,true],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[["a",1],["a",1]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[true,{"a":"b"}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":["x",true],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[[],{"a":"b"}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[0,null],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[true,null],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[["a",1],null],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":["x",["a",1]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[0,{"$undefined":true}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[[],{"a":{"b":"c"}}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":{"b":"c"}}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[true,{"$undefined":true}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[0,"x"],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":"b"},[]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":["x",0],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":{"b":"c"}},{"a":{"b":"c"}}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":["x",[]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":{"b":"c"}},["a",1]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":"b"},0],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{},{"a":{"b":"c"}}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[null,{"$undefined":true}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{},"x"],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":{"b":"c"}},"x"],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[null],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":{"b":"c"}},true],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[["a",1],"x"],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[0,0],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[["a",1],true],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[0,true],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{},true],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":"b"},{"a":"b"}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{},{}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[[],"x"],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[["a",1],0],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":{"b":"c"}},0],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[true,"x"],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[[],true],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[null,[]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":["x",{"a":{"b":"c"}}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":"b"},{"$undefined":true}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":"b"}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":"b"},{}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[0,["a",1]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":"b"},{"a":{"b":"c"}}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[[],[]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{},{"$undefined":true}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[null,true],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":["x"],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":{"b":"c"}},[]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[null,{"a":"b"}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":"b"},true],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[["a",1]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":"b"},["a",1]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[true,0],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[null,"x"],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{},{"a":"b"}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{},["a",1]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[null,0],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[[],{"$undefined":true}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":{"b":"c"}},{"$undefined":true}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[[],["a",1]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[["a",1],{"a":{"b":"c"}}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[null,{}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{},[]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[true,[]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[true,["a",1]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[null,["a",1]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[null,{"a":{"b":"c"}}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[[],null],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":{"b":"c"}},null],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":["x",null],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[[],0],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":"b"},null],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":["x",{}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[null,null],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[true,{}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[0,{}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":["x",{"$undefined":true}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":{"b":"c"}},{}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[true],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[0,{"a":{"b":"c"}}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"a":{"b":"c"}},{"a":"b"}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[["a",1],{"a":"b"}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":["x","x"],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[{},null],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":["x",{"a":"b"}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[0,{"a":"b"}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[0,[]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[["a",1],[]],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[[],{}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":[true,{"a":{"b":"c"}}],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"buildForcedSkillToolCall","args":["X","x"],"error":"A skill slash command is required.","error_type":"Error","post":true}
+{"fn":"isDatabaseSlashCommand","args":[0],"ok":false,"post":true}
+{"fn":"isDatabaseSlashCommand","args":[[]],"ok":false,"post":true}
+{"fn":"isDatabaseSlashCommand","args":[{"a":"b"}],"ok":false,"post":true}
+{"fn":"isDatabaseSlashCommand","args":[true],"ok":false,"post":true}
+{"fn":"isDatabaseSlashCommand","args":[{}],"ok":false,"post":true}
+{"fn":"isDatabaseSlashCommand","args":["x"],"ok":false,"post":true}
+{"fn":"isDatabaseSlashCommand","args":[["a",1]],"ok":false,"post":true}
+{"fn":"isDatabaseSlashCommand","args":[null],"ok":false,"post":true}
+{"fn":"isDatabaseSlashCommand","args":[{"a":{"b":"c"}}],"ok":false,"post":true}
+{"fn":"isDatabaseSlashCommand","args":[{"2":4,"10":3,"zebra":1,"apple":2,"é":5,"Apple":6}],"ok":false,"post":true}
+{"fn":"isDatabaseSlashCommand","args":[{"n":9007199254740992,"f":1e+21,"t":0.1,"neg":-7}],"ok":false,"post":true}
+{"fn":"isDatabaseSlashCommand","args":[[3,1,2]],"ok":false,"post":true}
+{"fn":"isSkillSlashCommand","args":[[]],"ok":false,"post":true}
+{"fn":"isSkillSlashCommand","args":[{}],"ok":false,"post":true}
+{"fn":"isSkillSlashCommand","args":[0],"ok":false,"post":true}
+{"fn":"isSkillSlashCommand","args":[["a",1]],"ok":false,"post":true}
+{"fn":"isSkillSlashCommand","args":[true],"ok":false,"post":true}
+{"fn":"isSkillSlashCommand","args":[{"a":{"b":"c"}}],"ok":false,"post":true}
+{"fn":"isSkillSlashCommand","args":[{"a":"b"}],"ok":false,"post":true}
+{"fn":"isSkillSlashCommand","args":[null],"ok":false,"post":true}
+{"fn":"isSkillSlashCommand","args":["x"],"ok":false,"post":true}
+{"fn":"isSkillSlashCommand","args":[{"2":4,"10":3,"zebra":1,"apple":2,"é":5,"Apple":6}],"ok":false,"post":true}
+{"fn":"isSkillSlashCommand","args":[{"n":9007199254740992,"f":1e+21,"t":0.1,"neg":-7}],"ok":false,"post":true}
+{"fn":"isSkillSlashCommand","args":[[3,1,2]],"ok":false,"post":true}
+{"fn":"parseSlashCommand","args":[["a",1],true],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{},[]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[null,{"a":{"b":"c"}}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[null,true],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[true,[]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[null,{"a":"b"}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[0,[]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":{"b":"c"}},true],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":"b"},[]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":["x",{"a":{"b":"c"}}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[0,"x"],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":["x",{"$undefined":true}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[true,"x"],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":["x",[]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[["a",1],{}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[0,{"a":{"b":"c"}}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[null,["a",1]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{},{}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[[],{"a":{"b":"c"}}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{},0],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":"b"},["a",1]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[[],{"$undefined":true}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[null,{}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":{"b":"c"}},{"$undefined":true}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[[],0],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":["x","x"],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{},{"$undefined":true}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[[],null],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":{"b":"c"}},{"a":{"b":"c"}}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[0,0],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[0,null],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[[],{}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[[],true],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":{"b":"c"}}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{},true],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[["a",1],"x"],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":["x",{"a":"b"}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":{"b":"c"}},{}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":"b"}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[["a",1],["a",1]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[0,true],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":{"b":"c"}},[]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[null,[]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[null],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":["x",["a",1]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[["a",1],{"a":{"b":"c"}}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[["a",1],[]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[[],[]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":"b"},null],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[0,{}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":["x",{}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":["x",null],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{},{"a":{"b":"c"}}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":["x"],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":{"b":"c"}},{"a":"b"}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":"b"},"x"],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[0,{"a":"b"}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[null,null],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":"b"},true],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[true,null],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[["a",1],null],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":{"b":"c"}},0],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[true,true],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[[],{"a":"b"}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":["x",0],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[["a",1]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{},{"a":"b"}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[true,{"$undefined":true}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{},null],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[0,["a",1]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[["a",1],{"a":"b"}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[true,{"a":"b"}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[[],"x"],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[0],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[true,{"a":{"b":"c"}}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":"b"},0],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{},["a",1]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[["a",1],{"$undefined":true}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[true,{}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[null,{"$undefined":true}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[null,0],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":"b"},{"$undefined":true}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[true,0],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":["x",true],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":{"b":"c"}},"x"],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[true],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":"b"},{"a":{"b":"c"}}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[null,"x"],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":{"b":"c"}},["a",1]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[[]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[[],["a",1]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":"b"},{"a":"b"}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":"b"},{}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{},"x"],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[0,{"$undefined":true}],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[["a",1],0],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"a":{"b":"c"}},null],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[true,["a",1]],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":["x","X"],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"2":4,"10":3,"zebra":1,"apple":2,"é":5,"Apple":6},true],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[{"n":9007199254740992,"f":1e+21,"t":0.1,"neg":-7},true],"ok":null,"post":true}
+{"fn":"parseSlashCommand","args":[[3,1,2],true],"ok":null,"post":true}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"book_search","type":"skill","skillName":"book_search","label":"book search","input":"The Name of the Rose","original":"/book_search The Name of the Rose"}],"ok":{"function":{"name":"book_search","arguments":"{\"query\":\"The Name of the Rose\"}"}},"post":true,"from":{"source":"inputs","line":1,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"calc","type":"skill","skillName":"calculator","label":"calculator","input":"12 * 44","original":"/calc 12 * 44"}],"ok":{"function":{"name":"calculator","arguments":"{\"expression\":\"12 * 44\"}"}},"post":true,"from":{"source":"inputs","line":2,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"calc","type":"skill","skillName":"calculator","label":"calculator","input":"2+2","original":"/calc 2+2"},[{"name":"humanise","pluginName":"humaniser","def":{"type":"function","function":{"name":"humanise","description":"Returns the Humaniser editing guide.","parameters":{"type":"object","properties":{"text":{"type":"string","description":"The text to humanise."},"voice_sample":{"type":"string","description":"Writing sample."}}}}}}]],"ok":{"function":{"name":"calculator","arguments":"{\"expression\":\"2+2\"}"}},"post":true,"from":{"source":"inputs","line":3,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"deep_research","type":"skill","skillName":"deep_research","label":"deep research","input":"who was Ada Lovelace?","original":"/deep_research who was Ada Lovelace?"}],"ok":{"function":{"name":"deep_research","arguments":"{\"query\":\"who was Ada Lovelace?\"}"}},"post":true,"from":{"source":"inputs","line":4,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"","original":"/humanise"},[{"name":"humanise","pluginName":"humaniser","def":{"type":"function","function":{"name":"humanise","description":"Returns the Humaniser editing guide.","parameters":{"type":"object","properties":{"text":{"type":"string","description":"The text to humanise."},"voice_sample":{"type":"string","description":"Writing sample."}}}}}}]],"ok":{"function":{"name":"humanise","arguments":"{}"}},"post":true,"from":{"source":"inputs","line":5,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"Make this sound human.","original":"/humanise Make this sound human."},[{"name":"humanise","pluginName":"humaniser","def":{"type":"function","function":{"name":"humanise","description":"Returns the Humaniser editing guide.","parameters":{"type":"object","properties":{"text":{"type":"string","description":"The text to humanise."},"voice_sample":{"type":"string","description":"Writing sample."}}}}}}]],"ok":{"function":{"name":"humanise","arguments":"{\"text\":\"Make this sound human.\"}"}},"post":true,"from":{"source":"inputs","line":6,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"hello","original":"/humanise hello"},[]],"error":"Unsupported slash command: /humanise","error_type":"Error","post":true,"from":{"source":"inputs","line":7,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"hello","original":"/humanise hello"},[{"name":"other_skill","pluginName":"test-plugin","def":{"type":"function","function":{"name":"other_skill","description":"Test skill.","parameters":{"type":"object","properties":{}}}}}]],"error":"Unsupported slash command: /humanise","error_type":"Error","post":true,"from":{"source":"inputs","line":8,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"hello","original":"/humanise hello"}],"error":"Unsupported slash command: /humanise","error_type":"Error","post":true,"from":{"source":"inputs","line":9,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"note","type":"skill","skillName":"note","label":"note","input":"hello","original":"/note hello"},[{"name":"note","pluginName":"test-plugin","def":{"type":"function","function":{"name":"note","description":"Test skill.","parameters":{"type":"object","properties":{"count":{"type":"number"},"body":{"type":["string","null"]}}}}}}]],"ok":{"function":{"name":"note","arguments":"{\"body\":\"hello\"}"}},"post":true,"from":{"source":"inputs","line":10,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"notes","type":"skill","skillName":"local_notes","label":"local notes","input":"append remember this","original":"/notes append remember this"}],"ok":{"function":{"name":"local_notes","arguments":"{\"action\":\"append\",\"content\":\"remember this\"}"}},"post":true,"from":{"source":"inputs","line":11,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"read","type":"skill","skillName":"read_aloud","label":"read","input":"","original":"/read"},[{"name":"read_aloud","pluginName":"test-plugin","def":{"type":"function","function":{"name":"read_aloud","description":"Test skill.","parameters":{"type":"object","properties":{"voice":{"type":"string"},"path":{"type":"string"}},"required":["path"]}}}}]],"error":"/read requires path.","error_type":"Error","post":true,"from":{"source":"inputs","line":12,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"read","type":"skill","skillName":"read_aloud","label":"read","input":"~/notes.md","original":"/read ~/notes.md"},[{"name":"read_aloud","pluginName":"test-plugin","def":{"type":"function","function":{"name":"read_aloud","description":"Test skill.","parameters":{"type":"object","properties":{"voice":{"type":"string"},"path":{"type":"string"}},"required":["path"]}}}}]],"ok":{"function":{"name":"read_aloud","arguments":"{\"path\":\"~/notes.md\"}"}},"post":true,"from":{"source":"inputs","line":13,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"roll","type":"skill","skillName":"dice_roll","label":"roll","input":"","original":"/roll"},[{"name":"dice_roll","pluginName":"test-plugin","def":{"type":"function","function":{"name":"dice_roll","description":"Test skill.","parameters":{"type":"object","properties":{"rolls":{"type":"number"},"sides":{"type":"number"}}}}}}]],"ok":{"function":{"name":"dice_roll","arguments":"{}"}},"post":true,"from":{"source":"inputs","line":14,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"roll","type":"skill","skillName":"dice_roll","label":"roll","input":"2d6","original":"/roll 2d6"},[{"name":"dice_roll","pluginName":"test-plugin","def":{"type":"function","function":{"name":"dice_roll","description":"Test skill.","parameters":{"type":"object","properties":{"rolls":{"type":"number"},"sides":{"type":"number"}}}}}}]],"ok":{"function":{"name":"dice_roll","arguments":"{\"input\":\"2d6\"}"}},"post":true,"from":{"source":"inputs","line":15,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"scholarpedia","type":"skill","skillName":"scholarpedia","label":"scholarpedia","input":"neural networks","original":"/scholarpedia neural networks"}],"ok":{"function":{"name":"scholarpedia","arguments":"{\"query\":\"neural networks\"}"}},"post":true,"from":{"source":"inputs","line":16,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"wiki","type":"skill","skillName":"wikipedia","label":"wikipedia","input":"es: Nijinsky","original":"/wiki es: Nijinsky"}],"ok":{"function":{"name":"wikipedia","arguments":"{\"query\":\"Nijinsky\",\"language\":\"es\"}"}},"post":true,"from":{"source":"inputs","line":17,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"isDatabaseSlashCommand","args":[{"name":"db","type":"database","skillName":null,"label":"database-only","input":"who was Nijinsky?","original":"/db who was Nijinsky?"}],"ok":true,"post":true,"from":{"source":"inputs","line":18,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"isSkillSlashCommand","args":[{"name":"db","type":"database","skillName":null,"label":"database-only","input":"who was Nijinsky?","original":"/db who was Nijinsky?"}],"ok":false,"post":true,"from":{"source":"inputs","line":19,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"isSkillSlashCommand","args":[{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"Make this sound human.","original":"/humanise Make this sound human."}],"ok":true,"post":true,"from":{"source":"inputs","line":20,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/book_search The Name of the Rose"],"ok":{"name":"book_search","type":"skill","skillName":"book_search","label":"book search","input":"The Name of the Rose","original":"/book_search The Name of the Rose"},"post":true,"from":{"source":"inputs","line":21,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/calc 12 * 44"],"ok":{"name":"calc","type":"skill","skillName":"calculator","label":"calculator","input":"12 * 44","original":"/calc 12 * 44"},"post":true,"from":{"source":"inputs","line":22,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/calc 2+2"],"ok":{"name":"calc","type":"skill","skillName":"calculator","label":"calculator","input":"2+2","original":"/calc 2+2"},"post":true,"from":{"source":"inputs","line":23,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/db who was Nijinsky?"],"ok":{"name":"db","type":"database","skillName":null,"label":"database-only","input":"who was Nijinsky?","original":"/db who was Nijinsky?"},"post":true,"from":{"source":"inputs","line":24,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/deep_research who was Ada Lovelace?"],"ok":{"name":"deep_research","type":"skill","skillName":"deep_research","label":"deep research","input":"who was Ada Lovelace?","original":"/deep_research who was Ada Lovelace?"},"post":true,"from":{"source":"inputs","line":25,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/humanise Make this sound human.",{"humanise":"humanise"}],"ok":{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"Make this sound human.","original":"/humanise Make this sound human."},"post":true,"from":{"source":"inputs","line":26,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/humanise hello",{"humanise":"humanise"}],"ok":{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"hello","original":"/humanise hello"},"post":true,"from":{"source":"inputs","line":27,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/humanise",{"humanise":"humanise"}],"ok":{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"","original":"/humanise"},"post":true,"from":{"source":"inputs","line":28,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/note hello",{"note":"note"}],"ok":{"name":"note","type":"skill","skillName":"note","label":"note","input":"hello","original":"/note hello"},"post":true,"from":{"source":"inputs","line":29,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/notes append remember this"],"ok":{"name":"notes","type":"skill","skillName":"local_notes","label":"local notes","input":"append remember this","original":"/notes append remember this"},"post":true,"from":{"source":"inputs","line":30,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/read ~/notes.md",{"read":"read_aloud"}],"ok":{"name":"read","type":"skill","skillName":"read_aloud","label":"read","input":"~/notes.md","original":"/read ~/notes.md"},"post":true,"from":{"source":"inputs","line":31,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/read",{"read":"read_aloud"}],"ok":{"name":"read","type":"skill","skillName":"read_aloud","label":"read","input":"","original":"/read"},"post":true,"from":{"source":"inputs","line":32,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/roll 2d6",{"roll":"dice_roll"}],"ok":{"name":"roll","type":"skill","skillName":"dice_roll","label":"roll","input":"2d6","original":"/roll 2d6"},"post":true,"from":{"source":"inputs","line":33,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/roll",{"roll":"dice_roll"}],"ok":{"name":"roll","type":"skill","skillName":"dice_roll","label":"roll","input":"","original":"/roll"},"post":true,"from":{"source":"inputs","line":34,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/scholarpedia neural networks"],"ok":{"name":"scholarpedia","type":"skill","skillName":"scholarpedia","label":"scholarpedia","input":"neural networks","original":"/scholarpedia neural networks"},"post":true,"from":{"source":"inputs","line":35,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/snapshot hello",null],"ok":null,"post":true,"from":{"source":"inputs","line":36,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/snapshot hello",{"snapshot":"calculator"}],"ok":{"name":"snapshot","type":"skill","skillName":"calculator","label":"snapshot","input":"hello","original":"/snapshot hello"},"post":true,"from":{"source":"inputs","line":37,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/snapshot hello",{}],"ok":null,"post":true,"from":{"source":"inputs","line":38,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/unknown hello"],"ok":null,"post":true,"from":{"source":"inputs","line":39,"file":"rust/slash-commands-rs/test-calls.jsonl"}}
+{"fn":"parseSlashCommand","args":["/wiki es: Nijinsky"],"ok":{"name":"wiki","type":"skill","skillName":"wikipedia","label":"wikipedia","input":"es: Nijinsky","original":"/wiki es: Nijinsky"},"post":true,"from":{"source":"inputs","line":40,"file":"rust/slash-commands-rs/test-calls.jsonl"}}

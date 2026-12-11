@@ -1,0 +1,40 @@
+{"fn":"buildForcedSkillToolCall","args":[{"name":"book_search","type":"skill","skillName":"book_search","label":"book search","input":"The Name of the Rose","original":"/book_search The Name of the Rose"}]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"calc","type":"skill","skillName":"calculator","label":"calculator","input":"12 * 44","original":"/calc 12 * 44"}]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"calc","type":"skill","skillName":"calculator","label":"calculator","input":"2+2","original":"/calc 2+2"},[{"name":"humanise","pluginName":"humaniser","def":{"type":"function","function":{"name":"humanise","description":"Returns the Humaniser editing guide.","parameters":{"type":"object","properties":{"text":{"type":"string","description":"The text to humanise."},"voice_sample":{"type":"string","description":"Writing sample."}}}}}}]]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"deep_research","type":"skill","skillName":"deep_research","label":"deep research","input":"who was Ada Lovelace?","original":"/deep_research who was Ada Lovelace?"}]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"","original":"/humanise"},[{"name":"humanise","pluginName":"humaniser","def":{"type":"function","function":{"name":"humanise","description":"Returns the Humaniser editing guide.","parameters":{"type":"object","properties":{"text":{"type":"string","description":"The text to humanise."},"voice_sample":{"type":"string","description":"Writing sample."}}}}}}]]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"Make this sound human.","original":"/humanise Make this sound human."},[{"name":"humanise","pluginName":"humaniser","def":{"type":"function","function":{"name":"humanise","description":"Returns the Humaniser editing guide.","parameters":{"type":"object","properties":{"text":{"type":"string","description":"The text to humanise."},"voice_sample":{"type":"string","description":"Writing sample."}}}}}}]]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"hello","original":"/humanise hello"},[]]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"hello","original":"/humanise hello"},[{"name":"other_skill","pluginName":"test-plugin","def":{"type":"function","function":{"name":"other_skill","description":"Test skill.","parameters":{"type":"object","properties":{}}}}}]]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"hello","original":"/humanise hello"}]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"note","type":"skill","skillName":"note","label":"note","input":"hello","original":"/note hello"},[{"name":"note","pluginName":"test-plugin","def":{"type":"function","function":{"name":"note","description":"Test skill.","parameters":{"type":"object","properties":{"count":{"type":"number"},"body":{"type":["string","null"]}}}}}}]]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"notes","type":"skill","skillName":"local_notes","label":"local notes","input":"append remember this","original":"/notes append remember this"}]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"read","type":"skill","skillName":"read_aloud","label":"read","input":"","original":"/read"},[{"name":"read_aloud","pluginName":"test-plugin","def":{"type":"function","function":{"name":"read_aloud","description":"Test skill.","parameters":{"type":"object","properties":{"voice":{"type":"string"},"path":{"type":"string"}},"required":["path"]}}}}]]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"read","type":"skill","skillName":"read_aloud","label":"read","input":"~/notes.md","original":"/read ~/notes.md"},[{"name":"read_aloud","pluginName":"test-plugin","def":{"type":"function","function":{"name":"read_aloud","description":"Test skill.","parameters":{"type":"object","properties":{"voice":{"type":"string"},"path":{"type":"string"}},"required":["path"]}}}}]]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"roll","type":"skill","skillName":"dice_roll","label":"roll","input":"","original":"/roll"},[{"name":"dice_roll","pluginName":"test-plugin","def":{"type":"function","function":{"name":"dice_roll","description":"Test skill.","parameters":{"type":"object","properties":{"rolls":{"type":"number"},"sides":{"type":"number"}}}}}}]]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"roll","type":"skill","skillName":"dice_roll","label":"roll","input":"2d6","original":"/roll 2d6"},[{"name":"dice_roll","pluginName":"test-plugin","def":{"type":"function","function":{"name":"dice_roll","description":"Test skill.","parameters":{"type":"object","properties":{"rolls":{"type":"number"},"sides":{"type":"number"}}}}}}]]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"scholarpedia","type":"skill","skillName":"scholarpedia","label":"scholarpedia","input":"neural networks","original":"/scholarpedia neural networks"}]}
+{"fn":"buildForcedSkillToolCall","args":[{"name":"wiki","type":"skill","skillName":"wikipedia","label":"wikipedia","input":"es: Nijinsky","original":"/wiki es: Nijinsky"}]}
+{"fn":"isDatabaseSlashCommand","args":[{"name":"db","type":"database","skillName":null,"label":"database-only","input":"who was Nijinsky?","original":"/db who was Nijinsky?"}]}
+{"fn":"isSkillSlashCommand","args":[{"name":"db","type":"database","skillName":null,"label":"database-only","input":"who was Nijinsky?","original":"/db who was Nijinsky?"}]}
+{"fn":"isSkillSlashCommand","args":[{"name":"humanise","type":"skill","skillName":"humanise","label":"humanise","input":"Make this sound human.","original":"/humanise Make this sound human."}]}
+{"fn":"parseSlashCommand","args":["/book_search The Name of the Rose"]}
+{"fn":"parseSlashCommand","args":["/calc 12 * 44"]}
+{"fn":"parseSlashCommand","args":["/calc 2+2"]}
+{"fn":"parseSlashCommand","args":["/db who was Nijinsky?"]}
+{"fn":"parseSlashCommand","args":["/deep_research who was Ada Lovelace?"]}
+{"fn":"parseSlashCommand","args":["/humanise Make this sound human.",{"humanise":"humanise"}]}
+{"fn":"parseSlashCommand","args":["/humanise hello",{"humanise":"humanise"}]}
+{"fn":"parseSlashCommand","args":["/humanise",{"humanise":"humanise"}]}
+{"fn":"parseSlashCommand","args":["/note hello",{"note":"note"}]}
+{"fn":"parseSlashCommand","args":["/notes append remember this"]}
+{"fn":"parseSlashCommand","args":["/read ~/notes.md",{"read":"read_aloud"}]}
+{"fn":"parseSlashCommand","args":["/read",{"read":"read_aloud"}]}
+{"fn":"parseSlashCommand","args":["/roll 2d6",{"roll":"dice_roll"}]}
+{"fn":"parseSlashCommand","args":["/roll",{"roll":"dice_roll"}]}
+{"fn":"parseSlashCommand","args":["/scholarpedia neural networks"]}
+{"fn":"parseSlashCommand","args":["/snapshot hello",null]}
+{"fn":"parseSlashCommand","args":["/snapshot hello",{"snapshot":"calculator"}]}
+{"fn":"parseSlashCommand","args":["/snapshot hello",{}]}
+{"fn":"parseSlashCommand","args":["/unknown hello"]}
+{"fn":"parseSlashCommand","args":["/wiki es: Nijinsky"]}

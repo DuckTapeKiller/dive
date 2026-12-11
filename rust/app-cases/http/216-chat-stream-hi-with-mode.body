@@ -1,0 +1,4 @@
+{"type":"delta","delta":"Hel","response":"Hel"}
+{"type":"delta","delta":"lo ","response":"Hello "}
+{"type":"delta","delta":"there","response":"Hello there"}
+{"type":"done","response":"Hello there","thinking":"","promptTokens":0,"evalTokens":0}

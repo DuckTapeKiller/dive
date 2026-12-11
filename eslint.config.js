@@ -9,6 +9,9 @@ module.exports = [
       // Generated from the Global Book Search plugin by
       // scripts/build-book-sources.mjs; linted in the plugin's own repo.
       "skills/books/global-book-search.js",
+      // The Rust port: recorded cases and generated bindings, checked by
+      // cargo fmt, clippy and the port's own gate.
+      "rust/**",
     ],
   },
   prettier,

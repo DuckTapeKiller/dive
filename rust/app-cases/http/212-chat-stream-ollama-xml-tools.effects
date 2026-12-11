@@ -1,0 +1,4 @@
+http POST http://sink/api/chat
+content-type: application/json
+
+{"model":"fake-model","messages":[{"role":"system","content":"LEARNED LESSONS — standing instructions the user taught you in past conversations. Follow them unless the current request explicitly overrides them:\n- Responde siempre en español. Niño, café, über, 日本語, 😀.\n\nReply in Spanish, the language of the user's message, whatever the language of the tool results, passages or sources. Translate any facts you use from them into Spanish."},{"role":"user","content":"Hola, ¿qué tal?"},{"role":"assistant","content":"¡Muy bien! ¿En qué te ayudo?"},{"role":"user","content":"Explícame en una frase qué es un ñandú. 😀"}],"stream":true}

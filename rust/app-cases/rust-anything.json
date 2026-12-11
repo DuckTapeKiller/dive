@@ -1,0 +1,150 @@
+{
+  "schema": "rust-anything/app-cases@1",
+  "name": "run-original",
+  "run": [
+    "sh",
+    "rust/record/run-original.sh"
+  ],
+  "normalize": [
+    "timestamps"
+  ],
+  "normalizers": {
+    "activeport": "\"activeServerPort\":[0-9]+",
+    "epoch": "\"(createdAt|updatedAt)\":[0-9]+",
+    "hostport": "(127\\.0\\.0\\.1|localhost):[0-9]+",
+    "nonce": "nonce-[A-Za-z0-9+/=]+",
+    "scratch": "/[A-Za-z0-9_./-]*dive-original\\.[A-Za-z0-9]+",
+    "scriptnonce": "nonce=\"[A-Za-z0-9+/=]+\""
+  },
+  "timeout_secs": 30,
+  "http": {
+    "ready_request": "GET /api/version"
+  },
+  "effects": {
+    "http": true,
+    "http_responses": [
+      {
+        "method": "GET",
+        "path": "/api/tags",
+        "status": 200,
+        "content_type": "application/json",
+        "body": "{\"models\":[{\"name\":\"fake-model\",\"model\":\"fake-model\",\"details\":{\"family\":\"fake\",\"parameter_size\":\"1B\",\"quantization_level\":\"Q4\"}}]}\n"
+      },
+      {
+        "method": "POST",
+        "path": "/api/show",
+        "status": 200,
+        "content_type": "application/json",
+        "body": "{\"capabilities\":[\"completion\"],\"details\":{\"family\":\"fake\"},\"model_info\":{}}\n"
+      },
+      {
+        "method": "POST",
+        "path": "/api/chat",
+        "status": 200,
+        "content_type": "application/json",
+        "body": "{\"message\":{\"content\":\"Hel\"},\"done\":false}\n{\"message\":{\"content\":\"lo \"},\"done\":false}\n{\"message\":{\"content\":\"there\"},\"done\":false}\n{\"message\":{\"content\":\"\"},\"done\":true}\n"
+      },
+      {
+        "method": "POST",
+        "path": "/chat/completions",
+        "status": 200,
+        "content_type": "text/plain; charset=utf-8",
+        "body": "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"lo \"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"there\"}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+      },
+      {
+        "method": "POST",
+        "path": "/*/chat/completions",
+        "status": 200,
+        "content_type": "text/plain; charset=utf-8",
+        "body": "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"lo \"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"there\"}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+      },
+      {
+        "method": "*",
+        "path": "/*models*",
+        "status": 200,
+        "content_type": "application/json",
+        "body": "{\"data\":[{\"id\":\"fake-model\",\"state\":\"loaded\"}],\"models\":[{\"name\":\"fake-model\",\"state\":\"loaded\"}],\"ok\":true}\n"
+      }
+    ]
+  },
+  "recorded": [
+    "001-version",
+    "002-index",
+    "003-asset-js",
+    "004-asset-missing",
+    "006-ui-settings",
+    "007-ollama-settings",
+    "008-local-models-settings",
+    "009-cloud-settings",
+    "010-prompts",
+    "011-system-prompts",
+    "012-mcp-config",
+    "013-book-search-config",
+    "014-lessons",
+    "015-notes-list",
+    "016-notes",
+    "017-media-downloads",
+    "018-languagetool-settings",
+    "019-plugins",
+    "020-plugin-drafts",
+    "021-custom-skills",
+    "022-agent-skills",
+    "023-skills-settings-ollama",
+    "024-skills-settings-llamacpp",
+    "025-conversations-empty",
+    "026-conversation-missing",
+    "027-library-settings",
+    "028-library-config",
+    "029-library-status",
+    "030-library-index-errors",
+    "031-pi-settings",
+    "032-attachment-missing",
+    "033-unknown-route",
+    "034-version-wrong-method",
+    "100-ui-settings-save",
+    "101-ui-settings-read",
+    "102-ui-settings-array",
+    "103-ui-settings-bad-json",
+    "110-prompts-save",
+    "111-prompts-read",
+    "112-prompts-not-array",
+    "113-prompts-bad-item",
+    "120-lessons-save",
+    "121-lessons-read",
+    "122-lessons-no-text",
+    "130-note-create",
+    "131-notes-list",
+    "132-notes-save",
+    "133-notes-read",
+    "134-notes-no-text",
+    "135-note-delete-missing",
+    "136-note-rename-missing",
+    "140-security-event",
+    "141-security-event-unknown",
+    "142-security-event-empty",
+    "200-models",
+    "201-model-info",
+    "202-model-info-no-model",
+    "203-lmstudio-models",
+    "204-llamacpp-models",
+    "210-chat-stream-minimal",
+    "211-chat-stream-ollama",
+    "212-chat-stream-ollama-xml-tools",
+    "213-chat-ollama-not-streamed",
+    "214-chat-stream-bad-json",
+    "215-chat-stream-first-turn",
+    "216-chat-stream-hi-with-mode",
+    "220-chat-stream-lmstudio",
+    "230-chat-stream-llamacpp",
+    "240-chat-stream-cloud",
+    "250-conversations-after",
+    "251-conversation-read",
+    "252-conversation-delete",
+    "253-conversation-read-deleted",
+    "254-conversations-delete-mode",
+    "255-conversations-final",
+    "990-ollama-settings-save",
+    "991-ollama-settings-read",
+    "example-001-get-v1"
+  ]
+}

@@ -1,0 +1,2 @@
+http GET http://sink/v1/models
+http GET http://sink/props

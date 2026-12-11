@@ -1,0 +1,66 @@
+{
+  "unit": "slash_commands.js",
+  "files": 1,
+  "fingerprint": "dd8840480d4afe29",
+  "file_sha256": {
+    "slash_commands.js": "f663b969e2f0ba16d6bbc444b4bce02f8a1f1b1579fbcd9cb809250eedd96885"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Europe/Jersey"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 267,
+  "cases_hash": "637fd9d70341d617",
+  "coverage": {
+    "lines": 313,
+    "reached": 253,
+    "files": [
+      {
+        "file": "slash_commands.js",
+        "lines": 313,
+        "reached": 253,
+        "missed": "148-149, 212-213, 221-239, 243-253, 256, 263-264, 266-288"
+      }
+    ]
+  },
+  "generated": 267,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "slash_commands.js"
+  ],
+  "runtime": {
+    "program": "node",
+    "version": "v26.13.0",
+    "v8": "14.6.202.34-node.40",
+    "icu": "79.1",
+    "unicode": "18.0",
+    "tz": "2026e",
+    "cldr": "49.0",
+    "intl_locale": "en-US"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/slash-commands-rs",
+      "--inputs",
+      "rust/slash-commands-rs/test-calls.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}
