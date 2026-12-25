@@ -160,7 +160,15 @@ test("legacy chunk defaults are upgraded to compact defaults", () => {
   assert.deepStrictEqual(previousDefaultConfig.chunking, compactDefaults);
   assert.strictEqual(legacyConfig.embedding.dimensions, 0);
   assert.strictEqual(legacyConfig.embedding.quantization, "int8");
-  assert.strictEqual(legacyConfig.search.keywordEnabled, false);
+  assert.strictEqual(legacyConfig.search.keywordEnabled, true);
+});
+
+test("keyword search is switched on once for settings from before it was small", () => {
+  const off = { ...defaultConfig.search, keywordEnabled: false };
+  const saved = normalizeConfig({ version: 1, search: off });
+  assert.strictEqual(saved.search.keywordEnabled, true);
+  const chosen = normalizeConfig({ ...saved, search: off });
+  assert.strictEqual(chosen.search.keywordEnabled, false);
 });
 
 test("chat integration defaults to 20 passages and 30000 context chars", () => {
@@ -928,6 +936,8 @@ test("library context does not expose local paths or bracket citation instructio
   );
 
   assert.match(context, /Work: The Outsider by Colin Wilson/);
+  // A number the reader never sees would end up in the answer.
+  assert.doesNotMatch(context, /Passage \d/);
   assert.doesNotMatch(context, /\/Users\/sample-user/);
   assert.doesNotMatch(context, /\[1\]/);
   assert.doesNotMatch(context, /Cite retrieved passages/i);

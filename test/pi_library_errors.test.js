@@ -16,15 +16,25 @@ const path = require("path");
 const test = require("node:test");
 const { promisify } = require("util");
 
+// Must be set before the library is loaded: the healthy turn below searches it
+// for real, and without this it would open the library of whoever runs the
+// tests.
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "dive-pi-library-data-"));
+process.env.DIVE_DATA_DIR = dataDir;
+
 // Stub the library before routes/pi.js is loaded, so its top-level require
 // picks up the failing version. Production code stays injection-free.
 const storePath = require.resolve("../library/store");
 const realStore = require("../library/store");
 let libraryFailure = null;
+let librarySearch = null;
+let askModel = null;
 require.cache[storePath].exports = {
   ...realStore,
   buildChatLibraryContext: async (...args) => {
+    askModel = args[2]?.complete;
     if (libraryFailure) throw new Error(libraryFailure);
+    if (librarySearch) return librarySearch(args[2]);
     return realStore.buildChatLibraryContext(...args);
   },
 };
@@ -62,11 +72,22 @@ async function makeFakePi(tempDir) {
   const source = String.raw`#!/usr/bin/env node
 const readline = require("readline");
 let currentSession = 0;
+const options = process.argv.slice(2);
+if (options.includes("--print")) {
+  const prompt = require("fs").readFileSync(0, "utf8");
+  if (options.includes("--no-extensions")) {
+    process.stderr.write("No model matches fake/fake/x");
+    process.exit(1);
+  }
+  process.stdout.write(JSON.stringify({ prompt, options }));
+  process.exit(0);
+}
 function emit(value) {
   process.stdout.write(JSON.stringify(value) + "\n");
 }
 function handle(command) {
   if (command.type === "prompt") {
+    require("fs").appendFileSync(process.argv[1] + ".log", command.message + "\n");
     emit({ type: "agent_start" });
     emit({ type: "message_update", assistantMessageEvent: { type: "text_delta", delta: "answer" } });
     emit({ type: "agent_end", willRetry: false });
@@ -179,6 +200,7 @@ test.after(async () => {
   if (domain) domain.api.shutdownAll();
   if (server) await new Promise((resolve) => server.close(resolve));
   if (tempDir) fs.rmSync(tempDir, { recursive: true, force: true });
+  fs.rmSync(dataDir, { recursive: true, force: true });
   require.cache[storePath].exports = realStore;
 });
 
@@ -247,6 +269,91 @@ test("a healthy turn reports no library error at all", async () => {
     undefined,
     `a healthy turn reported a library error: ${body.libraryError}`,
   );
+});
+
+test("the library search can ask the conversation's model, outside the conversation", async () => {
+  libraryFailure = null;
+  for (const route of ["/api/pi", "/api/pi/stream"]) {
+    askModel = null;
+    const res = await post(route, {
+      message: "what does the handbook say",
+      history: [],
+      saveConv: "pi-library-question",
+      convTitle: "Library",
+      mode: "pi",
+    });
+    await res.text();
+    assert.strictEqual(typeof askModel, "function", route);
+    // The first attempt, without extensions, does not know this model.
+    const reply = JSON.parse(
+      await askModel([{ role: "user", content: "¿Y la religión?" }], {
+        signal: new AbortController().signal,
+      }),
+    );
+    assert.strictEqual(reply.prompt, "¿Y la religión?");
+    assert.ok(reply.options.includes("--no-session"));
+    assert.ok(reply.options.includes("--no-tools"));
+    assert.strictEqual(
+      reply.options[reply.options.indexOf("--model") + 1],
+      "fake/fake/x",
+    );
+  }
+  await assert.rejects(
+    askModel([{ role: "user", content: "too late" }], {
+      signal: AbortSignal.abort(),
+    }),
+  );
+});
+
+test("a turn stopped during the library search never reaches Pi", async () => {
+  // Putting the question into the library's languages takes the model a while,
+  // and a Stop in the meantime found no run to stop: Pi, which can use tools,
+  // was started a moment later all the same.
+  libraryFailure = null;
+  const log = path.join(tempDir, "fake-pi-library.log");
+  for (const route of ["/api/pi", "/api/pi/stream"]) {
+    const question = `never asked through ${route}`;
+    const reader = new AbortController();
+    let wasStopped = false;
+    librarySearch = ({ signal }) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener("abort", () => {
+          wasStopped = true;
+          reject(signal.reason);
+        });
+        reader.abort();
+      });
+    await assert.rejects(
+      fetch(`${baseUrl}${route}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          message: question,
+          history: [],
+          saveConv: "pi-library-stopped",
+          convTitle: "Library",
+          mode: "pi",
+        }),
+        signal: reader.signal,
+      }).then((res) => res.text()),
+      { name: "AbortError" },
+      route,
+    );
+    librarySearch = null;
+    // Asked next in the same conversation, so it reaches Pi after the other.
+    const res = await post("/api/pi", {
+      message: `asked after ${route}`,
+      history: [],
+      saveConv: "pi-library-stopped",
+      convTitle: "Library",
+      mode: "pi",
+    });
+    assert.strictEqual(res.status, 200, await res.text());
+    assert.ok(wasStopped, `${route}: the search was not stopped`);
+    const prompts = fs.readFileSync(log, "utf8");
+    assert.ok(prompts.includes(`asked after ${route}`));
+    assert.ok(!prompts.includes(question), `${route}: Pi was asked anyway`);
+  }
 });
 
 test("the streaming route reports the same failure as an event", async () => {

@@ -438,6 +438,76 @@ function createPiDomain(deps) {
     return env;
   }
 
+  // One reply from the model of a conversation, for the library search. It
+  // comes from a Pi of its own: whatever the conversation's process is told
+  // becomes part of the conversation.
+  function askPiOnce(convProc, prompt, signal, options = []) {
+    const { commandPath, workingDirectory } = convProc.settings;
+    const { provider, id } = convProc.model || {};
+    const args = [
+      "--print",
+      "--no-session",
+      "--no-tools",
+      "--no-skills",
+      "--no-prompt-templates",
+      "--no-context-files",
+      "--thinking",
+      "off",
+      "--system-prompt",
+      "Reply briefly, with only what is asked for.",
+      ...(provider && id ? ["--model", `${provider}/${id}`] : []),
+      ...options,
+    ];
+    return new Promise((resolve, reject) => {
+      const proc = spawn(commandPath?.trim() || getPiCommand(), args, {
+        cwd: workingDirectory || DATA_DIR,
+        env: buildPiEnv(),
+        signal,
+      });
+      let reply = "";
+      let problem = "";
+      proc.stdout.setEncoding("utf8").on("data", (text) => (reply += text));
+      proc.stderr.setEncoding("utf8").on("data", (text) => (problem += text));
+      proc.on("error", reject);
+      proc.on("close", (code) => {
+        if (code === 0) resolve(reply);
+        else {
+          reject(
+            new Error(redactPiText(problem.trim()) || `Pi exited with ${code}`),
+          );
+        }
+      });
+      // It may stop before it has read the prompt; "close" says why.
+      proc.stdin.on("error", () => {});
+      proc.stdin.end(prompt);
+    });
+  }
+
+  // Aborts when the reader stops the answer or leaves before it is complete.
+  function signalOfClose(res) {
+    const controller = new AbortController();
+    res.on("close", () => controller.abort());
+    return controller.signal;
+  }
+
+  // What the library search asks the model of this conversation with.
+  function piReplies(conversationId) {
+    return async ([{ content }], { signal }) => {
+      const convProc = getOrCreatePiConvProcess(
+        requirePiConversationId(conversationId),
+        loadPiSettings(),
+      );
+      await convProc.initialStatePromise;
+      try {
+        return await askPiOnce(convProc, content, signal, ["--no-extensions"]);
+      } catch (error) {
+        if (signal.aborted) throw error;
+        // The model may come from an extension.
+        return askPiOnce(convProc, content, signal);
+      }
+    };
+  }
+
   function notifyPiSession(session) {
     const waiters = session.waiters.splice(0);
     waiters.forEach((resolve) => resolve());
@@ -2846,6 +2916,7 @@ function createPiDomain(deps) {
             ? body.source.trim()
             : "manual";
         const { history = [], saveConv, convTitle, mode = "pi" } = body;
+        const stopped = signalOfClose(res);
         const originalMessage = body.message;
         const slashCommand = parseSlashCommand(originalMessage, {});
         const promptQuestion = getCommandMessage(slashCommand, originalMessage);
@@ -2887,6 +2958,7 @@ function createPiDomain(deps) {
               history,
               "pi",
             ),
+            { complete: piReplies(saveConv), signal: stopped },
           );
           if (libraryContext.enabled) {
             // Database Context on for Pi: prepend the strict library-only policy
@@ -2937,6 +3009,7 @@ function createPiDomain(deps) {
         const convId = requirePiConversationId(body.saveConv);
         const convProc = getOrCreatePiConvProcess(convId, piSettings);
         await convProc.initialStatePromise;
+        if (stopped.aborted) return;
         const preparedImages = preparePiImagePrompt(
           convProc,
           turnImages,
@@ -3114,6 +3187,7 @@ function createPiDomain(deps) {
           return;
         }
         const promptQuestion = getCommandMessage(slashCommand, body.message);
+        const stopped = signalOfClose(res);
         let promptMessage = promptQuestion;
         let libraryResults = [];
         let libraryError = "";
@@ -3126,6 +3200,7 @@ function createPiDomain(deps) {
               body.history,
               "pi",
             ),
+            { complete: piReplies(body.saveConv), signal: stopped },
           );
           if (libraryContext.enabled) {
             promptMessage = buildPiPromptWithLibraryContext(
@@ -3167,6 +3242,7 @@ function createPiDomain(deps) {
         const convId = requirePiConversationId(body.saveConv);
         const convProc = getOrCreatePiConvProcess(convId, piSettings);
         await convProc.initialStatePromise;
+        if (stopped.aborted) return;
         session = sendPiPrompt(convProc, promptMessage, source);
         res.on("close", () => {
           if (session && !res.writableEnded) {

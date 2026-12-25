@@ -4,6 +4,7 @@ const assert = require("node:assert");
 const {
   detectLanguage,
   needsRewrite,
+  questionLanguage,
   withReplyLanguage,
   withLanguageReminder,
   rewriteInLanguage,
@@ -84,6 +85,55 @@ test("a rewrite is asked for only when question and answer clearly differ", () =
   // Unclear on either side: no rewrite.
   assert.strictEqual(needsRewrite("ok", FRENCH_ANSWER), null);
   assert.strictEqual(needsRewrite(QUESTION, "18:59"), null);
+});
+
+test("the names and titles in a question do not decide its language", () => {
+  for (const [question, language] of [
+    ["resumeme The Name of the Rose de Umberto Eco", "Spanish"],
+    ["Háblame de The Old Man and the Sea", "Spanish"],
+    ["What happens in Los detectives salvajes?", "English"],
+    // As much of one as of the other: better not to guess.
+    ["Summarise La invención de Morel", null],
+    ["What happens in El amor en los tiempos del cólera?", null],
+    // A title on its own says nothing about who asks for it.
+    ["The Road", null],
+    ["El Aleph", null],
+  ]) {
+    assert.strictEqual(questionLanguage(question), language, question);
+  }
+});
+
+test("a language known better than the words tell it is the one that counts", () => {
+  const question = "claudiano poeta latino";
+  assert.strictEqual(needsRewrite(question, FRENCH_ANSWER), null);
+  assert.strictEqual(
+    needsRewrite(question, FRENCH_ANSWER, "Spanish"),
+    "Spanish",
+  );
+});
+
+test("a text pasted or attached does not decide the language of the answer", () => {
+  const english = "The author says that this is what he has always wanted. ";
+  const spanish = "El autor dice que esto es lo que siempre ha querido. ";
+  const long = (text) => text.repeat(20);
+  for (const message of [
+    `[File: article.txt]\n${long(english)}\n\n¿Quién escribió esto?`,
+    `¿Estaría Jung de acuerdo con esto?\n\n${long(english)}`,
+    `${long(english)}\nresume las ideas principales de este texto`,
+  ]) {
+    assert.strictEqual(questionLanguage(message), "Spanish", message);
+    assert.strictEqual(needsRewrite(message, long(spanish)), null);
+    assert.strictEqual(needsRewrite(message, long(english)), "Spanish");
+  }
+  // Nobody can say which of the two is the reader's.
+  assert.strictEqual(
+    questionLanguage(
+      `Who wrote this?\n\n${long(english)}\n\n¿Y quién escribió esto?`,
+    ),
+    null,
+  );
+  // One long text is what it was.
+  assert.strictEqual(questionLanguage(long(spanish)), "Spanish");
 });
 
 test("the language goes on the last leading system message, nowhere later", () => {

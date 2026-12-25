@@ -2090,8 +2090,10 @@
               </label>
             </div>
             <div class="setting-help">
-              Keyword FTS increases database size. Leave it off unless you need
-              exact-term fallback search.
+              Finds passages by their words, next to the search by meaning.
+              Leave it on: it makes the database about a tenth larger, and names
+              and rare terms are found much better with it. Dive builds it in
+              the background from the passages it already has.
             </div>
             <div class="setting-row">
               <label style="font-size: calc(10px * var(--font-scale, 1))"
@@ -2318,9 +2320,12 @@
                 </button>
               </div>
               <div class="setting-help">
-                Each chat mode keeps its own copy of these weights. The sliders
-                below edit the selected mode only; Save Database Settings stores
-                every mode. Reset Defaults resets the selected mode.
+                These sliders are for a library without semantic vectors, which
+                is searched by words only. With semantic vectors, Dive balances
+                meaning and words by itself for every question. Each chat mode
+                keeps its own copy. The sliders edit the selected mode only;
+                Save Database Settings stores every mode. Reset Defaults resets
+                the selected mode.
               </div>
               <div class="search-algorithm-control">
                 <label style="font-size: calc(10px * var(--font-scale, 1))"

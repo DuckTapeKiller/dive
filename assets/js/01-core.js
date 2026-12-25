@@ -504,7 +504,7 @@ let databaseChatModes = {
   llamacpp: { enabled: false },
 };
 let databaseConfig = {
-  version: 1,
+  version: 2,
   databasePath: "~/dive/library.sqlite",
   sources: [
     {
@@ -527,7 +527,7 @@ let databaseConfig = {
     maxChars: 3200,
   },
   search: {
-    keywordEnabled: false,
+    keywordEnabled: true,
     defaultLimit: 5,
     maxLimit: 50,
     maxContextChars: 12000,

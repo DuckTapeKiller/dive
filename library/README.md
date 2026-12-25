@@ -8,8 +8,9 @@ default Books source indexes Calibre EPUB files only; note folders can still
 index `.md` and `.txt` files.
 
 Passage text is stored compressed. Semantic vector search is the recommended
-default for large libraries. Keyword FTS5 is optional because it adds a separate
-keyword index and increases database size.
+default, together with the word index, which makes the database about a tenth
+larger. How the two are combined is described in
+[docs/library.md](../docs/library.md#how-a-question-is-searched).
 
 ## Source Safety
 
@@ -62,8 +63,9 @@ To enable it, install sqlite-vec, set `embedding.enabled` to `true`, and set
 The indexer stores embeddings with your configured Ollama embedding model and
 uses sqlite-vec when the extension is available.
 
-Keyword FTS5 can be enabled with `search.keywordEnabled`, but it is off by
-default to keep the index compact.
+The word index is on unless `search.keywordEnabled` is `false`. Names and rare
+terms are found much better with it. Dive builds it in the background from the
+passages it already has.
 
 ## Chat Integration
 

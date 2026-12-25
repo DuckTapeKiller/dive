@@ -18,6 +18,12 @@ The JSONL decoder handles UTF-8 split across chunk boundaries — a multi-byte
 character arriving in two reads must not corrupt the record — and throws on
 malformed input instead of silently dropping it.
 
+With the library on, the search puts the question into the library's languages
+first ([library.md](library.md#how-a-question-is-searched)). It asks the
+conversation's model through a second Pi (`pi --print --no-session`, without
+tools), because whatever the conversation's own process is told becomes part of
+the conversation.
+
 ## Settings
 
 Stored in `pi-settings.json`:

@@ -20,9 +20,9 @@
 // languages share ("de", "la", "en", "que", "a", "no") count for none.
 const MARKERS = {
   English:
-    /\b(the|and|what|how|which|who|whom|when|where|why|my|is|are|was|were|of|to|about|does|did|do|show|tell|write|find|search|this|that|there|many|from|in|on|an|it|for|with|please|explain|give|me|old|time|wrote|written|his|her|their|would|could|should|have|has|had|been|be|which|than|then|you|your|we|our|they|them|its|into|over|after|before|because|also|but|or|not|only|very|between|download|save|picture|pictures|episodes)\b/gi,
+    /\b(the|and|what|how|which|who|whom|when|where|why|my|is|are|was|were|of|to|about|does|did|do|show|tell|write|find|search|this|that|there|many|from|in|on|an|it|for|with|please|explain|give|me|old|time|wrote|written|his|her|their|would|could|should|have|has|had|been|be|which|than|then|you|your|we|our|they|them|its|into|over|after|before|because|also|but|or|not|only|very|between|download|save|picture|pictures|episodes|by|if|at|more|most|these|those|him|himself|herself|themselves|such|some|any|other|another|own|same|both|each|being|can|may|might|must|shall|through|during|against|under|while|until|since|didn't|didnt|doesn't|doesnt|don't|dont|think|thought|say|says|said|mean|means|happen|happens|happened|read|book|summary|summarise|summarize)\b/gi,
   Spanish:
-    /[¿¡ñ]|\b(qué|cómo|cuál|cuáles|cuántos|cuántas|cuántos|cuándo|dónde|quién|quiénes|según|mis|sobre|el|los|las|del|es|son|para|con|una|por|está|están|estaba|hay|tengo|esta|este|estos|estas|y|años|año|tenía|tenia|cuando|escribió|escribio|hora|también|pero|muy|como|fue|era|ha|han|su|sus|al|lo|nos|les|le|ese|esa|eso|dame|busca|explica|resume|cuantos|cuanto|dime|puedo|puede|ver|aquí|aqui|imágenes|imagenes|descargar|usa|quiero|necesito|hazme|muéstrame|dónde|qué|cómo|descarga|descárgame|descargame|bájame|bajame|imagen|episodios|guárdame|guardame)\b/giu,
+    /[¿¡ñ]|\b(qué|cómo|cuál|cuáles|cuántos|cuántas|cuántos|cuándo|dónde|quién|quiénes|según|mis|sobre|el|los|las|del|es|son|para|con|una|por|está|están|estaba|hay|tengo|esta|este|estos|estas|y|años|año|tenía|tenia|cuando|escribió|escribio|hora|también|pero|muy|como|fue|era|ha|han|su|sus|al|lo|nos|les|le|ese|esa|eso|dame|busca|explica|resume|cuantos|cuanto|dime|puedo|puede|ver|aquí|aqui|imágenes|imagenes|descargar|usa|quiero|necesito|hazme|muéstrame|dónde|qué|cómo|descarga|descárgame|descargame|bájame|bajame|imagen|episodios|guárdame|guardame|cual|cuales|quien|quienes|donde|segun|más|ya|unos|unas|otro|otra|otros|otras|mismo|misma|mismos|mismas|hasta|aunque|sino|tiene|tienen|hace|hizo|hacía|hacia|había|habia|habían|habian|eran|fueron|dijo|decía|decia|podría|podria|pueden|resumen|resúmeme|resumeme|explícame|explicame|háblame|hablame|cuéntame|cuentame)\b/giu,
   French:
     /\b(le|les|des|du|une|est|sont|était|étaient|avait|avaient|il|elle|ils|elles|nous|vous|je|tu|pas|pour|avec|dans|sur|qui|lorsqu|lorsque|quand|ans|heure|cette|ces|aux|au|où|été|être|fait|très|mais|ou|aussi|leur|leurs|son|sa|ses|ce|ça|c'est|qu'il|n'est|actuelle|écrit|écrivit)\b/giu,
   Portuguese:
@@ -89,6 +89,43 @@ function detectLanguage(rawText) {
   return null;
 }
 
+// The language a message asks in. A long one also holds a text that was pasted
+// or attached, perhaps in another language: the reader's own words are then the
+// short line before or after it.
+const LONG_MESSAGE = 600;
+
+// Capitals inside a sentence, with the small words between them: names and
+// titles, which can be in any language ("resume The Name of the Rose").
+const NAMES =
+  /(?<=[\p{L}\p{N}][,;:]? )\p{Lu}[\p{L}\p{N}'’-]*(?:(?: \p{Ll}{1,3}){0,3} \p{Lu}[\p{L}\p{N}'’-]*)*/gu;
+
+// Without the names one word can be all there is ("summarise", "resúmeme"). An
+// article alone is not enough: "The Road" is no question in English.
+function plainWordsLanguage(text) {
+  const plain = text.replace(NAMES, " ");
+  const named = detectLanguage(plain);
+  if (named || plain.trim().split(/\s+/).length > 2) return named;
+  const long = plain.match(/\p{L}{5,}/gu)?.join(" ") || "";
+  const found = Object.keys(MARKERS).filter((name) => score(long, name));
+  return found.length === 1 ? found[0] : null;
+}
+
+function questionLanguage(message) {
+  const text = String(message || "").trim();
+  if (text.length > LONG_MESSAGE) {
+    const lines = text.split(/\s*\n\s*/);
+    const ends = [lines[0], lines[lines.length - 1]].filter(
+      (line) => line.length <= LONG_MESSAGE / 2,
+    );
+    const asking = ends.filter((line) => line.includes("?"));
+    const named = new Set(
+      (asking.length ? asking : ends).map(plainWordsLanguage).filter(Boolean),
+    );
+    if (named.size) return named.size === 1 ? [...named][0] : null;
+  }
+  return plainWordsLanguage(text);
+}
+
 // The line that names it.
 function replyLanguageLine(language) {
   return `Reply in ${language}, the language of the user's message, whatever the language of the tool results, passages or sources. Translate any facts you use from them into ${language}.`;
@@ -127,8 +164,8 @@ function withLanguageReminder(content, language) {
 }
 
 // Whether a finished answer is clearly in another language than the question.
-function needsRewrite(question, answer) {
-  const asked = detectLanguage(question);
+// `asked` is that language when it is known better than the words tell it.
+function needsRewrite(question, answer, asked = questionLanguage(question)) {
   const written = detectLanguage(answer);
   return asked && written && asked !== written ? asked : null;
 }
@@ -158,6 +195,7 @@ async function rewriteInLanguage(answer, language, complete) {
 
 module.exports = {
   detectLanguage,
+  questionLanguage,
   replyLanguageLine,
   withReplyLanguage,
   withLanguageReminder,

@@ -5,6 +5,7 @@ const crypto = require("crypto");
 const zlib = require("zlib");
 const { MODE_IDS } = require("../assets/js/00-modes.js");
 const { execFile, spawn, spawnSync } = require("child_process");
+const { Worker } = require("worker_threads");
 const {
   extractEpub,
   parseOpfMetadata,
@@ -12,6 +13,13 @@ const {
 } = require("./epub");
 
 const { DATA_DIR } = require("../data-dir.js");
+const {
+  detectLanguage,
+  questionLanguage,
+} = require("../routes/reply-language.js");
+const { keywordText, rarity, splitWords, stemWord } = require("./words");
+const { buildPassages } = require("./passages");
+const { LONG_MESSAGE, createRetrieval } = require("./retrieval");
 const CONFIG_FILE = path.join(DATA_DIR, "library-config.json");
 const DEFAULT_CONFIG_FILE = path.join(__dirname, "config.default.json");
 const SCHEMA_FILE = path.join(__dirname, "schema.sql");
@@ -616,6 +624,11 @@ function normalizeVectorQuantization(value) {
     : "int8";
 }
 
+// The defaults a saved configuration started from. Before version 2 the settings
+// advised against keyword search, because its index held the whole text once
+// more. What was chosen then says nothing about the small one there is now.
+const CONFIG_VERSION = 2;
+
 function normalizeConfig(rawConfig) {
   const defaults = loadDefaultConfig();
   const hasExplicitChatModes =
@@ -638,7 +651,9 @@ function normalizeConfig(rawConfig) {
   const usesLegacySearchMaxLimit =
     rawSearchMaxLimit === 20 && Number(defaults.search?.maxLimit) === 50;
   const search = {
-    keywordEnabled: merged.search?.keywordEnabled === true,
+    keywordEnabled:
+      Number(merged.version) < CONFIG_VERSION ||
+      merged.search?.keywordEnabled === true,
     defaultLimit: clampNumber(merged.search?.defaultLimit, 1, 50, 5),
     maxLimit: usesLegacySearchMaxLimit
       ? 50
@@ -750,7 +765,7 @@ function normalizeConfig(rawConfig) {
   );
 
   return {
-    version: 1,
+    version: CONFIG_VERSION,
     databasePath,
     sources,
     chunking,
@@ -1068,7 +1083,16 @@ function decompressChunkText(row) {
   return fallback;
 }
 
-async function initDatabase(config = loadLibraryConfig()) {
+// One at a time: two questions asked together right after an update would both
+// try to add the same column.
+let databaseSetup = Promise.resolve();
+function initDatabase(config = loadLibraryConfig()) {
+  const setup = databaseSetup.then(() => setUpDatabase(config));
+  databaseSetup = setup.catch(() => {});
+  return setup;
+}
+
+async function setUpDatabase(config) {
   const embeddedSchema = readEmbeddedAsset("library/schema.sql");
   const schema =
     typeof embeddedSchema === "string"
@@ -1085,6 +1109,12 @@ async function initDatabase(config = loadLibraryConfig()) {
     config.databasePath,
     "library_files",
     "index_signature",
+    "TEXT NOT NULL DEFAULT ''",
+  );
+  await ensureTableColumn(
+    config.databasePath,
+    "library_files",
+    "language",
     "TEXT NOT NULL DEFAULT ''",
   );
   await ensureTableColumn(
@@ -1110,13 +1140,22 @@ async function initDatabase(config = loadLibraryConfig()) {
 }
 
 async function ensureTableColumn(dbPath, tableName, columnName, columnType) {
-  const rows = await runSqliteJson(dbPath, `PRAGMA table_info(${tableName});`);
-  const exists = rows.some((row) => row.name === columnName);
-  if (!exists) {
+  const exists = async () => {
+    const rows = await runSqliteJson(
+      dbPath,
+      `PRAGMA table_info(${tableName});`,
+    );
+    return rows.some((row) => row.name === columnName);
+  };
+  if (await exists()) return;
+  try {
     await runSqliteScript(
       dbPath,
       `ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${columnType};`,
     );
+  } catch (error) {
+    // Another program, such as the indexer, may just have added it.
+    if (!(await exists())) throw error;
   }
 }
 
@@ -1149,112 +1188,235 @@ CREATE INDEX IF NOT EXISTS library_embeddings_model_idx ON library_embeddings(mo
   );
 }
 
+// The word index: the words of every passage as library/words.js compares them.
+// It replaces library_chunks_fts, which held the text as it was written.
+// It need not keep the words it is given, but only since SQLite 3.43 can a
+// passage be taken out of an index that does not. Where Dive has no SQLite of
+// its own it may find an older one, and the index keeps them.
+function wordIndexSql() {
+  const removable = [
+    findSqlitePath(),
+    findSqlitePath({ requireLoadExtension: true }),
+  ]
+    .filter(Boolean)
+    .every((sqlitePath) => {
+      const { version } = inspectSqlitePath(sqlitePath);
+      const [major, minor] = version.split(".").map(Number);
+      return major > 3 || (major === 3 && minor >= 43);
+    });
+  return `CREATE VIRTUAL TABLE IF NOT EXISTS library_words USING fts5(
+  words,
+  ${removable ? "content='', contentless_delete=1," : ""}
+  detail=none,
+  tokenize='ascii'
+);`;
+}
+const WORD_INDEX_BATCH = 2000;
+// How a word is written is read off this many passages from each part of the
+// library. SQLite joins at most 500 parts in one query.
+const SAMPLE_PARTS = 12;
+const SAMPLE_PASSAGES = 40;
+const SAMPLE_WORDS = 20;
+
 async function ensureKeywordIndexState(config) {
-  const dropLegacySql = `DROP TRIGGER IF EXISTS library_chunks_ai;
-DROP TRIGGER IF EXISTS library_chunks_ad;
-DROP TRIGGER IF EXISTS library_chunks_au;
-DROP VIEW IF EXISTS library_chunks_fts_source;`;
-  if (config.search?.keywordEnabled !== true) {
-    await runSqliteScript(
-      config.databasePath,
-      `${dropLegacySql}
-DROP TABLE IF EXISTS library_chunks_fts;`,
-    );
-    return;
-  }
-
-  let shouldCreate = true;
-  try {
-    const rows = await runSqliteJson(
-      config.databasePath,
-      "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'library_chunks_fts';",
-    );
-    const ftsSql = String(rows[0]?.sql || "");
-    shouldCreate =
-      !ftsSql ||
-      !/content\s*=\s*''/i.test(ftsSql) ||
-      !/contentless_delete\s*=\s*1/i.test(ftsSql) ||
-      /columnsize\s*=\s*0/i.test(ftsSql) ||
-      !/detail\s*=\s*none/i.test(ftsSql);
-  } catch (_error) {
-    // No existing FTS table to inspect (first index, or a fresh database):
-    // shouldCreate keeps its default and the table is built below.
-  }
-
-  const resetSql = shouldCreate
-    ? "DROP TABLE IF EXISTS library_chunks_fts;"
-    : "";
+  const unused =
+    config.search?.keywordEnabled === true
+      ? "library_chunks_fts"
+      : "library_words";
   await runSqliteScript(
     config.databasePath,
-    `${dropLegacySql}
-${resetSql}
-CREATE VIRTUAL TABLE IF NOT EXISTS library_chunks_fts USING fts5(
-  title,
-  heading,
-  text,
-  content='',
-  contentless_delete=1,
-  detail=none,
-  tokenize='unicode61 remove_diacritics 2'
-);`,
+    `DROP TRIGGER IF EXISTS library_chunks_ai;
+DROP TRIGGER IF EXISTS library_chunks_ad;
+DROP TRIGGER IF EXISTS library_chunks_au;
+DROP VIEW IF EXISTS library_chunks_fts_source;
+DROP TABLE IF EXISTS ${unused};
+${config.search?.keywordEnabled === true ? wordIndexSql() : ""}`,
   );
 }
 
-async function getFileKeywordGaps(config, filePath) {
-  if (config.search?.keywordEnabled !== true) return { chunks: 0, missing: 0 };
+function insertWordsSql(rows) {
+  if (!rows.length) return "";
+  const values = rows
+    .map((row) => `(${sqlInteger(row.id)}, ${sqlLiteral(row.words)})`)
+    .join(",\n");
+  // The join leaves out passages that were removed in the meantime.
+  return `INSERT OR REPLACE INTO library_words(rowid, words)
+SELECT c.id, given.column2
+FROM (VALUES ${values}) AS given
+JOIN library_chunks c ON c.id = given.column1;`;
+}
+
+async function countPassagesWithoutWords(config) {
   const rows = await runSqliteJson(
     config.databasePath,
-    `SELECT
-  COUNT(c.id) AS chunks,
-  COALESCE(SUM(CASE WHEN fts.rowid IS NULL THEN 1 ELSE 0 END), 0) AS missing
-FROM library_chunks c
-JOIN library_files f ON f.id = c.file_id
-LEFT JOIN library_chunks_fts fts ON fts.rowid = c.id
-WHERE f.path = ${sqlLiteral(filePath)};`,
+    `SELECT (SELECT COUNT(*) FROM library_chunks) -
+  (SELECT COUNT(*) FROM library_words_docsize) AS missing;`,
   );
-  return {
-    chunks: Math.max(0, Number(rows[0]?.chunks || 0)),
-    missing: Math.max(0, Number(rows[0]?.missing || 0)),
-  };
+  return Math.max(0, Number(rows[0]?.missing || 0));
 }
 
-async function syncKeywordIndexForFile(config, filePath) {
+// Adds every passage the word index lacks: all of them after an update that
+// changes the index or when keyword search is switched on, none otherwise.
+async function fillWordIndex(config, options = {}) {
   if (config.search?.keywordEnabled !== true) return 0;
-  const rows = await runSqliteJson(
-    config.databasePath,
-    `SELECT
-  c.id AS chunkId,
-  f.title AS title,
+  await ensureKeywordIndexState(config);
+  const total = await countPassagesWithoutWords(config);
+  let last = 0;
+  let filled = 0;
+  while (filled < total) {
+    assertNotCancelled(options);
+    const rows = await runSqliteJson(
+      config.databasePath,
+      `SELECT
+  c.id AS id,
   c.heading AS heading,
   c.text AS text,
   hex(c.text_compressed) AS textCompressedHex,
   c.text_encoding AS textEncoding
 FROM library_chunks c
-JOIN library_files f ON f.id = c.file_id
-WHERE f.path = ${sqlLiteral(filePath)}
-ORDER BY c.chunk_index;`,
-  );
-  const insertSql = rows
-    .map((row) => {
-      const text = decompressChunkText(row);
-      return `INSERT OR REPLACE INTO library_chunks_fts(rowid, title, heading, text)
-VALUES (${sqlInteger(row.chunkId)}, ${sqlLiteral(row.title || "")}, ${sqlLiteral(row.heading || "")}, ${sqlLiteral(text)});`;
-    })
-    .join("\n");
-  await runSqliteScript(
-    config.databasePath,
-    `BEGIN;
-DELETE FROM library_chunks_fts
-WHERE rowid IN (
-  SELECT c.id
-  FROM library_chunks c
-  JOIN library_files f ON f.id = c.file_id
-  WHERE f.path = ${sqlLiteral(filePath)}
-);
-${insertSql}
-COMMIT;`,
-  );
-  return rows.length;
+WHERE c.id > ${sqlInteger(last)}
+  AND NOT EXISTS (SELECT 1 FROM library_words_docsize d WHERE d.id = c.id)
+ORDER BY c.id
+LIMIT ${WORD_INDEX_BATCH};`,
+    );
+    if (!rows.length) break;
+    await runSqliteScript(
+      config.databasePath,
+      insertWordsSql(
+        rows.map((row) => ({
+          id: row.id,
+          words: keywordText(row.heading, decompressChunkText(row)),
+        })),
+      ),
+    );
+    last = rows[rows.length - 1].id;
+    filled += rows.length;
+    options.onProgress?.({ filled, total });
+  }
+  if (filled > total / 2 && filled > WORD_INDEX_BATCH) {
+    await runSqliteScript(
+      config.databasePath,
+      "INSERT INTO library_words(library_words) VALUES ('optimize');",
+    );
+  }
+  return filled;
+}
+
+// The fill that is running, so that everything that needs the index waits for
+// the same one.
+let wordIndexFill = null;
+
+const WORD_WORKER_FILE = path.join(__dirname, "word-worker.js");
+
+function fillWordIndexInThread(config, onProgress) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(WORD_WORKER_FILE, { workerData: { config } });
+    worker.on("message", onProgress);
+    worker.on("error", reject);
+    worker.on("exit", (code) =>
+      code === 0
+        ? resolve()
+        : reject(new Error(`the word index stopped with code ${code}`)),
+    );
+  });
+}
+
+// Millions of passages take minutes, so a large fill runs in a thread of its
+// own and the server keeps answering. The single-file build has no worker file
+// and does it here.
+async function completeWordIndex(config) {
+  if (config.search?.keywordEnabled !== true) return;
+  if (wordIndexFill) {
+    await wordIndexFill.finished;
+    return;
+  }
+  const missing = await countPassagesWithoutWords(config);
+  if (!missing) return;
+  if (missing <= WORD_INDEX_BATCH) {
+    await fillWordIndex(config);
+    return;
+  }
+  const fill = { filled: 0, total: missing, finished: null };
+  const onProgress = (progress) => Object.assign(fill, progress);
+  const work = fs.existsSync(WORD_WORKER_FILE)
+    ? fillWordIndexInThread(config, onProgress)
+    : fillWordIndex(config, { onProgress });
+  fill.finished = work.finally(() => {
+    wordIndexFill = null;
+  });
+  wordIndexFill = fill;
+  await fill.finished;
+}
+
+// Brings the database of an earlier version up to what the search uses: the
+// language of every book and the word index. Nothing to do on later starts.
+async function prepareLibrary() {
+  const config = loadLibraryConfig();
+  if (!findSqlitePath() || !fs.existsSync(config.databasePath)) return;
+  await initDatabase(config);
+  await learnBookLanguages(config);
+  await completeWordIndex(config);
+}
+
+const LANGUAGE_SAMPLES = [0.25, 0.5, 0.75];
+const LANGUAGE_SAMPLE_CHARS = 2000;
+const UNKNOWN_LANGUAGE = "Unknown";
+
+// The language most of a book is in, judged from a few places inside it.
+function bookLanguage(texts) {
+  const votes = new Map();
+  for (const text of texts) {
+    const language = detectLanguage(
+      String(text || "").slice(0, LANGUAGE_SAMPLE_CHARS),
+    );
+    if (language) votes.set(language, (votes.get(language) || 0) + 1);
+  }
+  const [best] = Array.from(votes).sort((a, b) => b[1] - a[1]);
+  return best ? best[0] : UNKNOWN_LANGUAGE;
+}
+
+function sampleForLanguage(items) {
+  return LANGUAGE_SAMPLES.map(
+    (share) => items[Math.floor(items.length * share)],
+  ).filter(Boolean);
+}
+
+// Books indexed before languages were recorded get theirs here.
+async function learnBookLanguages(config) {
+  const batch = 1000;
+  for (;;) {
+    const rows = await runSqliteJson(
+      config.databasePath,
+      `SELECT
+  f.id AS fileId,
+  c.text AS text,
+  hex(c.text_compressed) AS textCompressedHex,
+  c.text_encoding AS textEncoding
+FROM (
+  SELECT id, chunk_count FROM library_files
+  WHERE language = '' ORDER BY id LIMIT ${batch}
+) f
+LEFT JOIN library_chunks c ON c.file_id = f.id AND c.chunk_index IN (
+  ${LANGUAGE_SAMPLES.map((share) => `CAST(f.chunk_count * ${share} AS INTEGER)`).join(", ")}
+);`,
+    );
+    if (!rows.length) return;
+    const texts = new Map();
+    for (const row of rows) {
+      const id = Number(row.fileId);
+      if (!texts.has(id)) texts.set(id, []);
+      texts.get(id).push(decompressChunkText(row));
+    }
+    const updates = Array.from(
+      texts,
+      ([id, samples]) =>
+        `UPDATE library_files SET language = ${sqlLiteral(bookLanguage(samples))} WHERE id = ${sqlInteger(id)};`,
+    );
+    await runSqliteScript(
+      config.databasePath,
+      `BEGIN;\n${updates.join("\n")}\nCOMMIT;`,
+    );
+  }
 }
 
 function isVectorSearchConfigured(config) {
@@ -1491,102 +1653,74 @@ function paragraphsWithLineNumbers(text) {
   return paragraphs;
 }
 
-function detectHeading(paragraph) {
+// The title of the section a paragraph opens: "# Title" in the text.
+function sectionTitle(paragraph) {
+  const heading = paragraph.text.trim().match(/^#{1,6}\s+(.{1,120})$/);
+  return heading ? heading[1].trim() : "";
+}
+
+// A line that looks like a title without being marked as one.
+function titleLikeLine(paragraph) {
   const text = paragraph.text.trim();
-  const markdownHeading = text.match(/^#{1,6}\s+(.{1,120})$/);
-  if (markdownHeading) return markdownHeading[1].trim();
   const chapterHeading = text.match(
     /^(chapter|part|book|section)\s+[\wivxlcdm.-]+(?:\s*[:.-]\s*.+)?$/i,
   );
   if (chapterHeading && text.length <= 120) return text;
-  if (/^[A-Z0-9 ,.'":;!?-]{4,90}$/.test(text) && text.length <= 90) {
+  if (
+    /^[\p{Lu}\p{N} ,.'’"“”«»:;¡!¿?–—-]{4,90}$/u.test(text) &&
+    /\p{Lu}/u.test(text)
+  ) {
     return text;
   }
   return "";
 }
 
+const CHARS_PER_TOKEN = 4;
+
 function estimateTokens(text) {
-  return Math.ceil(String(text || "").length / 4);
+  return Math.ceil(String(text || "").length / CHARS_PER_TOKEN);
 }
 
 function buildChunks(text, chunking, droppedSink) {
-  const paragraphs = paragraphsWithLineNumbers(text);
-  const chunks = [];
-  let activeHeading = "";
-  let current = [];
-  let currentChars = 0;
+  const passages = buildPassages(paragraphsWithLineNumbers(text), {
+    max: chunking.targetChars,
+    min: Math.min(chunking.minChars, chunking.targetChars / 4),
+    sectionOf: sectionTitle,
+    labelOf: titleLikeLine,
+  });
+  // Index, bibliography and case-list pages are dropped, but ONLY on a content
+  // signal: the passage itself must be dominated by page-reference entries. A
+  // back-matter-sounding heading is not enough, because in many editions
+  // "SUMARIO" or "Contenido" heads real translated text, and the heading stays
+  // active across that prose.
+  const kept = passages.filter((passage) => {
+    if (!isReferenceDenseChunk(passage.text)) return true;
+    droppedSink?.push({
+      heading: passage.heading,
+      text: passage.text,
+      reason: "page-refs",
+    });
+    return false;
+  });
+  return kept.map((passage, chunkIndex) => ({
+    chunkIndex,
+    heading: passage.heading,
+    text: passage.text,
+    tokenEstimate: estimateTokens(passage.text),
+    startLine: passage.startLine,
+    endLine: passage.endLine,
+  }));
+}
 
-  function overlapParagraphs(items) {
-    const overlap = [];
-    let chars = 0;
-    for (let index = items.length - 1; index >= 0; index -= 1) {
-      const item = items[index];
-      if (chars + item.text.length > chunking.overlapChars && overlap.length) {
-        break;
-      }
-      overlap.unshift(item);
-      chars += item.text.length;
-    }
-    return overlap;
-  }
-
-  function flush() {
-    if (!current.length) return;
-    const joined = current
-      .map((item) => item.text)
-      .join("\n\n")
-      .trim();
-    // Drop index / bibliography / case-list back matter, but ONLY on a
-    // content signal: the chunk body must itself be dominated by page-reference
-    // entries (isReferenceDenseChunk). We deliberately do NOT drop on the
-    // section heading alone — in many editions a back-matter-sounding heading
-    // (e.g. "SUMARIO", "Contenido") actually heads real translated text, and
-    // the active heading persists across that prose, so a heading-only rule
-    // would delete whole works. The content test validates against the text.
-    if (isReferenceDenseChunk(joined)) {
-      if (droppedSink) {
-        droppedSink.push({
-          heading: activeHeading,
-          text: joined,
-          reason: "page-refs",
-        });
-      }
-      // Do not carry these paragraphs into the next chunk's overlap window.
-      current = [];
-      currentChars = 0;
-      return;
-    }
-    if (joined.length >= chunking.minChars || !chunks.length) {
-      chunks.push({
-        chunkIndex: chunks.length,
-        heading: activeHeading,
-        text: joined.slice(0, chunking.maxChars),
-        tokenEstimate: estimateTokens(joined),
-        startLine: current[0].startLine,
-        endLine: current[current.length - 1].endLine,
-      });
-    }
-    current = overlapParagraphs(current);
-    currentChars = current.reduce((sum, item) => sum + item.text.length, 0);
-  }
-
-  for (const paragraph of paragraphs) {
-    const heading = detectHeading(paragraph);
-    if (heading) activeHeading = heading;
-    const nextSize = paragraph.text.length + (current.length ? 2 : 0);
-    if (
-      current.length &&
-      currentChars + nextSize > chunking.targetChars &&
-      currentChars >= chunking.minChars
-    ) {
-      flush();
-    }
-    current.push(paragraph);
-    currentChars += nextSize;
-    if (currentChars >= chunking.maxChars) flush();
-  }
-  flush();
-  return chunks;
+// How long the passages of a book are. A passage longer than the embedding
+// model reads would be found by its first and last lines only.
+function chunkingFor(config) {
+  if (config.embedding?.enabled !== true) return config.chunking;
+  const { documentMaxChars } = embeddingModelProfile(config.embedding.model);
+  return {
+    ...config.chunking,
+    targetChars: Math.min(config.chunking.targetChars, documentMaxChars),
+  };
 }
 
 function collectSourceFiles(config) {
@@ -1793,23 +1927,16 @@ async function upsertFileChunks(
 );`,
     )
     .join("\n");
-  const ftsSql =
+  const wordsSql =
     config.search?.keywordEnabled === true
       ? storedChunks
           .map(
-            (
-              chunk,
-            ) => `INSERT INTO library_chunks_fts(rowid, title, heading, text)
-VALUES (
-  (SELECT c.id
-   FROM library_chunks c
-   JOIN library_files f ON f.id = c.file_id
-   WHERE f.path = ${sqlLiteral(file.path)} AND c.chunk_index = ${sqlInteger(chunk.chunkIndex)}
-   LIMIT 1),
-  ${sqlLiteral(document.title || fileTitle(file.path))},
-  ${sqlLiteral(chunk.heading)},
-  ${sqlLiteral(chunk.text)}
-);`,
+            (chunk) => `INSERT INTO library_words(rowid, words)
+SELECT c.id, ${sqlLiteral(keywordText(chunk.heading, chunk.text))}
+FROM library_chunks c
+JOIN library_files f ON f.id = c.file_id
+WHERE f.path = ${sqlLiteral(file.path)}
+  AND c.chunk_index = ${sqlInteger(chunk.chunkIndex)};`,
           )
           .join("\n")
       : "";
@@ -1835,7 +1962,7 @@ WHERE chunk_id IN (
 }
 ${
   config.search?.keywordEnabled === true
-    ? `DELETE FROM library_chunks_fts
+    ? `DELETE FROM library_words
 WHERE rowid IN (
   SELECT c.id
   FROM library_chunks c
@@ -1855,6 +1982,7 @@ INSERT INTO library_files(
   mtime_ms,
   sha256,
   index_signature,
+  language,
   indexed_at,
   chunk_count
 ) VALUES (
@@ -1867,11 +1995,12 @@ INSERT INTO library_files(
   ${sqlInteger(Math.round(stat.mtimeMs))},
   ${sqlLiteral(fileHash)},
   ${sqlLiteral(indexSignature)},
+  ${sqlLiteral(bookLanguage(sampleForLanguage(chunks).map((chunk) => chunk.text)))},
   CURRENT_TIMESTAMP,
   ${sqlInteger(chunks.length)}
 );
 ${chunkSql}
-${ftsSql}
+${wordsSql}
 COMMIT;`,
     {
       loadExtensionPath: vectorConfigured
@@ -2039,6 +2168,14 @@ function formatOllamaHttpError(status, detail) {
     : `Ollama embedding request failed (${status}).`;
 }
 
+// Whether the server is there but finds a text too long. Some say so with a
+// 400 or a 413, llama.cpp and Ollama with a 500; the same 500 can also be a
+// model that has just crashed, and that is no reason to cut a text.
+function isTooLong(status, detail) {
+  if ([400, 413, 422].includes(status)) return true;
+  return status >= 500 && /too (large|long|many)|\bexceeds?\b/i.test(detail);
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -2064,6 +2201,7 @@ async function embedTexts(config, texts, purpose = "document") {
   const body = { model, input: inputs };
   if (requestedDimensions > 0) body.dimensions = requestedDimensions;
   const errors = [];
+  let refused = false;
 
   // 1) Ollama native batched endpoint. A wrong-shape 200 (e.g. LM Studio
   // answering /api/embed with its own payload) falls through to the next
@@ -2087,9 +2225,9 @@ async function embedTexts(config, texts, purpose = "document") {
       }
       errors.push("api/embed returned an unexpected response shape");
     } else {
-      errors.push(
-        formatOllamaHttpError(res.status, await readOllamaError(res)),
-      );
+      const detail = await readOllamaError(res);
+      refused = refused || isTooLong(res.status, detail);
+      errors.push(formatOllamaHttpError(res.status, detail));
     }
   } catch (e) {
     errors.push(`api/embed: ${e.message}`);
@@ -2121,9 +2259,9 @@ async function embedTexts(config, texts, purpose = "document") {
       }
       errors.push("v1/embeddings returned an unexpected response shape");
     } else {
-      errors.push(
-        `v1/embeddings failed (${res.status}): ${await readOllamaError(res)}`,
-      );
+      const detail = await readOllamaError(res);
+      refused = refused || isTooLong(res.status, detail);
+      errors.push(`v1/embeddings failed (${res.status}): ${detail}`);
     }
   } catch (e) {
     errors.push(`v1/embeddings: ${e.message}`);
@@ -2154,9 +2292,48 @@ async function embedTexts(config, texts, purpose = "document") {
     errors.push(`api/embeddings: ${e.message}`);
   }
 
-  throw new Error(
-    `Embedding failed at ${baseUrl} (tried api/embed, v1/embeddings, api/embeddings): ${[...new Set(errors)].join(" | ")}`,
+  throw Object.assign(
+    new Error(
+      `Embedding failed at ${baseUrl} (tried api/embed, v1/embeddings, api/embeddings): ${[...new Set(errors)].join(" | ")}`,
+    ),
+    { refused },
   );
+}
+
+const SHORTER_TEXT_SHARE = 0.85;
+const SHORTER_TEXT_ATTEMPTS = 8;
+
+// A model takes so many tokens, and how many a text has depends on its
+// language and its symbols: 1,200 characters of footnotes can be too many. A
+// batch the server refuses is sent again text by text, and a text it still
+// refuses is shortened until it fits.
+async function embedAnyLength(config, texts, purpose = "document") {
+  try {
+    return await embedTexts(config, texts, purpose);
+  } catch (error) {
+    if (!error.refused) throw error;
+    if (texts.length > 1) {
+      const vectors = [];
+      for (const text of texts) {
+        vectors.push(...(await embedAnyLength(config, [text], purpose)));
+      }
+      return vectors;
+    }
+    let text =
+      purpose === "document"
+        ? compactDocumentEmbeddingText(config, texts[0])
+        : String(texts[0] || "");
+    for (let i = 0; i < SHORTER_TEXT_ATTEMPTS; i += 1) {
+      text = text.slice(0, Math.floor(text.length * SHORTER_TEXT_SHARE));
+      if (!text) break;
+      try {
+        return await embedTexts(config, [text], purpose);
+      } catch (shorterError) {
+        if (!shorterError.refused) throw shorterError;
+      }
+    }
+    throw error;
+  }
 }
 
 function emitEmbeddingIssue(options, issue) {
@@ -2169,7 +2346,7 @@ function emitEmbeddingIssue(options, issue) {
 }
 
 async function embedAndStoreBatch(config, batch) {
-  const vectors = await embedTexts(
+  const vectors = await embedAnyLength(
     config,
     batch.map((row) => decompressChunkText(row)),
     "document",
@@ -2349,7 +2526,7 @@ ORDER BY c.chunk_index;`,
 
 async function getFileEmbeddingGaps(config, filePath, dimensions) {
   if (config.embedding.enabled !== true) {
-    return { chunks: 0, missing: 0 };
+    return { chunks: 0, missing: 0, longest: 0 };
   }
   const expectedDimensions = Math.max(
     0,
@@ -2360,6 +2537,7 @@ async function getFileEmbeddingGaps(config, filePath, dimensions) {
     config.databasePath,
     `SELECT
   COUNT(c.id) AS chunks,
+  COALESCE(MAX(c.token_estimate), 0) AS longest,
   COALESCE(SUM(CASE WHEN e.chunk_id IS NULL${vectorTableConfigured ? " OR v.chunk_id IS NULL" : ""} THEN 1 ELSE 0 END), 0) AS missing
 FROM library_chunks c
 JOIN library_files f ON f.id = c.file_id
@@ -2381,6 +2559,8 @@ ${
   return {
     chunks: Math.max(0, Number(rows[0]?.chunks || 0)),
     missing: Math.max(0, Number(rows[0]?.missing || 0)),
+    // In tokens, as they are estimated here.
+    longest: Number(rows[0]?.longest || 0),
   };
 }
 
@@ -2439,7 +2619,7 @@ WHERE chunk_id IN (
         }
 ${
   config.search?.keywordEnabled === true
-    ? `DELETE FROM library_chunks_fts
+    ? `DELETE FROM library_words
 WHERE rowid IN (
   SELECT c.id
   FROM library_chunks c
@@ -2651,7 +2831,7 @@ async function estimateLibraryIndex(options = {}) {
   for (const file of sampleFiles) {
     try {
       const document = await readLibraryDocument(file);
-      const chunks = buildChunks(document.text, config.chunking);
+      const chunks = buildChunks(document.text, chunkingFor(config));
       const storage = summarizeChunkStorage(chunks);
       sample.files += 1;
       sample.chunks += chunks.length;
@@ -2843,6 +3023,13 @@ async function runIndexLibrary(config, options) {
     databasePath: config.databasePath,
   };
 
+  emitIndexProgress(options, stats, { phase: "keyword-indexing" });
+  const words = completeWordIndex(config);
+  // It carries on by itself when the run is cancelled.
+  while (!(await Promise.race([words.then(() => true), sleep(500)]))) {
+    assertNotCancelled(options);
+  }
+
   emitIndexProgress(options, stats, { phase: "embedding-preflight" });
   assertNotCancelled(options);
   const embeddingPreflight = await checkEmbeddingPreflight(config);
@@ -2869,25 +3056,28 @@ async function runIndexLibrary(config, options) {
     try {
       const stat = fs.statSync(file.path);
       const existing = await getExistingFile(config, file.path);
-      if (!force && existingFileCanBeReused(existing, stat, indexSignature)) {
+      const gaps =
+        existing && embeddingReady
+          ? await getFileEmbeddingGaps(
+              config,
+              file.path,
+              stats.embeddingDimensions,
+            )
+          : { chunks: 0, missing: 0, longest: 0 };
+      // Passages that were cut before there was an embedding model, or for one
+      // that reads more, are cut again while no vector is lost by it.
+      const canBeReused =
+        !force &&
+        !(
+          gaps.missing === gaps.chunks &&
+          gaps.longest > chunkingFor(config).targetChars / CHARS_PER_TOKEN
+        );
+      if (
+        canBeReused &&
+        existingFileCanBeReused(existing, stat, indexSignature)
+      ) {
         stats.skipped += 1;
-        if (config.search?.keywordEnabled === true) {
-          const keywordGaps = await getFileKeywordGaps(config, file.path);
-          if (keywordGaps.missing > 0) {
-            emitIndexProgress(options, stats, {
-              phase: "keyword-indexing",
-              currentFile: file.path,
-              currentFileIndex: fileIndex + 1,
-            });
-            await syncKeywordIndexForFile(config, file.path);
-          }
-        }
         if (embeddingReady) {
-          const gaps = await getFileEmbeddingGaps(
-            config,
-            file.path,
-            stats.embeddingDimensions,
-          );
           if (gaps.missing > 0) {
             stats.chunks += gaps.missing;
             emitIndexProgress(options, stats, {
@@ -2928,7 +3118,7 @@ async function runIndexLibrary(config, options) {
       }
       const fileHash = await hashFile(file.path);
       if (
-        !force &&
+        canBeReused &&
         existing &&
         existing.sha256 === fileHash &&
         existing.indexSignature === indexSignature
@@ -2938,23 +3128,7 @@ async function runIndexLibrary(config, options) {
           `UPDATE library_files SET size_bytes = ${sqlInteger(stat.size)}, mtime_ms = ${sqlInteger(Math.round(stat.mtimeMs))} WHERE path = ${sqlLiteral(file.path)};`,
         );
         stats.skipped += 1;
-        if (config.search?.keywordEnabled === true) {
-          const keywordGaps = await getFileKeywordGaps(config, file.path);
-          if (keywordGaps.missing > 0) {
-            emitIndexProgress(options, stats, {
-              phase: "keyword-indexing",
-              currentFile: file.path,
-              currentFileIndex: fileIndex + 1,
-            });
-            await syncKeywordIndexForFile(config, file.path);
-          }
-        }
         if (embeddingReady) {
-          const gaps = await getFileEmbeddingGaps(
-            config,
-            file.path,
-            stats.embeddingDimensions,
-          );
           if (gaps.missing > 0) {
             stats.chunks += gaps.missing;
             emitIndexProgress(options, stats, {
@@ -2994,7 +3168,7 @@ async function runIndexLibrary(config, options) {
         continue;
       }
       const document = await readLibraryDocument(file);
-      const chunks = buildChunks(document.text, config.chunking);
+      const chunks = buildChunks(document.text, chunkingFor(config));
       const storageStats = await upsertFileChunks(
         config,
         file,
@@ -3297,13 +3471,14 @@ function extractQuotedSpansRaw(query) {
 // present, only quoted spans are embedded; everything outside the quotes is
 // treated as user instruction. When no quotes are present, behavior is
 // unchanged: the whole query is the retrieval query and there is no extra
-// instruction. Empty / whitespace-only quotes degrade to the default.
+// instruction. Empty / whitespace-only quotes degrade to the default, and so
+// does a long message: the quotes in it belong to a text the user has pasted.
 function splitQueryForRetrieval(query) {
   const raw = normalizeRetrievalQuoteMarks(query);
   if (!raw.trim()) {
     return { retrievalQuery: raw, userInstruction: "", hasQuotedScope: false };
   }
-  const spans = extractQuotedSpansRaw(raw);
+  const spans = raw.length > LONG_MESSAGE ? [] : extractQuotedSpansRaw(raw);
   if (!spans.length) {
     return { retrievalQuery: raw, userInstruction: "", hasQuotedScope: false };
   }
@@ -3920,14 +4095,16 @@ function queryRefersToPreviousSource(query) {
 
 function buildFtsQuery(query, sourceHints = [], plan = null) {
   const queryPlan = plan || buildSearchPlan(query, sourceHints);
-  const terms = queryPlan.ftsTerms.slice(0, 12);
-  return terms.map((term) => `${term.replace(/"/g, "")}*`).join(" OR ");
+  return queryPlan.ftsTerms
+    .slice(0, 12)
+    .map(ftsTermQuery)
+    .filter(Boolean)
+    .join(" OR ");
 }
 
 function ftsTermQuery(term) {
-  const normalized = normalizeSearchText(term).replace(/[^\p{L}\p{N}]/gu, "");
-  if (!normalized || normalized.length < 2) return "";
-  return `${normalized.replace(/"/g, "")}*`;
+  const word = splitWords(term).join("");
+  return word.length < 2 ? "" : `"${stemWord(word)}"`;
 }
 
 function ftsFacetGroupQuery(group) {
@@ -4032,31 +4209,33 @@ async function searchFtsQuery(
   fileIds = [],
 ) {
   if (config.search?.keywordEnabled !== true || !ftsQuery) return [];
+  // The index keeps no word positions, so bm25() gives every passage the same
+  // score. Passages are ranked by how rare the words they contain are.
+  const stems = Array.from(
+    new Set(Array.from(ftsQuery.matchAll(/"([^"]+)"/g), (match) => match[1])),
+  );
+  const [counts, passages] = await Promise.all([
+    countWords(config, stems),
+    countPassages(config),
+  ]);
+  const words = stems
+    .filter((stem) => counts.get(stem))
+    .map((stem) => [stem, rarity(counts.get(stem), passages)]);
+  if (!words.length) return [];
   const rows = await runSqliteJson(
     config.databasePath,
     `SELECT
-  c.id AS chunkId,
-  f.id AS fileId,
-  f.title AS title,
-  f.author AS author,
-  f.path AS path,
-  f.source_type AS sourceType,
-  c.heading AS heading,
-  c.text AS text,
-  hex(c.text_compressed) AS textCompressedHex,
-  c.text_encoding AS textEncoding,
+  ${rowSelectSql()},
   '' AS snippet,
-  bm25(library_chunks_fts) +
-    CASE
-      WHEN lower(c.heading) = 'notas' THEN 6
-      WHEN lower(c.heading) LIKE 'bibliograf%' THEN 6
-      ELSE 0
-    END AS score
-FROM library_chunks_fts
-JOIN library_chunks c ON c.id = library_chunks_fts.rowid
+  CASE
+    WHEN lower(c.heading) = 'notas' THEN 6
+    WHEN lower(c.heading) LIKE 'bibliograf%' THEN 6
+    ELSE 0
+  END - hit.score AS score
+FROM (${wordMatchSql({ words, fileIds, matching: ftsQuery })}) AS hit
+JOIN library_chunks c ON c.id = hit.id
 JOIN library_files f ON f.id = c.file_id
-WHERE library_chunks_fts MATCH ${sqlLiteral(ftsQuery)}${fileIdFilterSql(fileIds, "c.file_id")}
-ORDER BY score
+ORDER BY score, c.id
 LIMIT ${sqlInteger(limit)};`,
   );
   return rows.map((row) => normalizeResult(row, kind));
@@ -4231,6 +4410,227 @@ LIMIT ${sqlInteger(limit)};`,
   );
   return rows.map((row) => normalizeResult(row, "source-heading"));
 }
+
+// ---------------------------------------------------------------------------
+// What library/retrieval.js reads from the database
+// ---------------------------------------------------------------------------
+
+async function countPassages(config) {
+  const rows = await runSqliteJson(
+    config.databasePath,
+    "SELECT COALESCE(SUM(chunk_count), 0) AS passages FROM library_files;",
+  );
+  return Number(rows[0]?.passages || 0);
+}
+
+// The books, with the share of the passages that is in each language. The key
+// changes when the books do.
+async function readCatalogue(config) {
+  await learnBookLanguages(config);
+  const rows = await runSqliteJson(
+    config.databasePath,
+    `SELECT id, title, author, path, language, chunk_count AS passages
+FROM library_files ORDER BY id;`,
+  );
+  const files = rows.map((row) => ({
+    id: Number(row.id),
+    title: row.title || path.basename(row.path || ""),
+    author: row.author || "",
+    language: row.language,
+    passages: Number(row.passages || 0),
+  }));
+  const passages = files.reduce((sum, file) => sum + file.passages, 0);
+  const languages = {};
+  for (const file of files) {
+    if (file.language === UNKNOWN_LANGUAGE) continue;
+    languages[file.language] =
+      (languages[file.language] || 0) + file.passages / passages;
+  }
+  return {
+    key: hashJson(rows),
+    files,
+    passages,
+    languages,
+    languageOf: new Map(files.map((file) => [file.id, file.language])),
+  };
+}
+
+function insideFilesSql(fileIds, column) {
+  if (!fileIds?.length) return "";
+  return ` AND ${column} IN (
+  SELECT id FROM library_chunks
+  WHERE file_id IN (${fileIds.map((id) => sqlInteger(id)).join(", ")})
+)`;
+}
+
+async function nearestPassages(config, vector, limit, fileIds = []) {
+  const rows = await runSqliteJson(
+    config.databasePath,
+    `SELECT near.chunk_id AS id, c.file_id AS fileId, near.distance AS distance
+FROM (
+  SELECT chunk_id, distance FROM library_chunks_vec
+  WHERE embedding MATCH ${vectorSqlExpression(config, JSON.stringify(vector))}
+    AND k = ${sqlInteger(limit)}${insideFilesSql(fileIds, "chunk_id")}
+) AS near
+JOIN library_chunks c ON c.id = near.chunk_id
+ORDER BY near.distance;`,
+    { loadExtensionPath: config.embedding.sqliteVecExtensionPath },
+  );
+  return rows.map((row) => ({
+    id: Number(row.id),
+    fileId: Number(row.fileId),
+    distance: Number(row.distance),
+  }));
+}
+
+// How many passages contain each word. Words that no passage has are left out.
+async function countWords(config, stems) {
+  if (!stems.length) return new Map();
+  const rows = await runSqliteJson(
+    config.databasePath,
+    `CREATE VIRTUAL TABLE temp.word_counts USING fts5vocab(main, library_words, row);
+SELECT term, doc AS passages FROM temp.word_counts
+WHERE term IN (${stems.map((stem) => sqlLiteral(stem)).join(", ")});`,
+  );
+  return new Map(rows.map((row) => [row.term, Number(row.passages)]));
+}
+
+// Not while the word index is off or still being filled: the search then does
+// without words, because the books already in it would win every time.
+async function hasEveryWord(config) {
+  if (config.search?.keywordEnabled !== true || wordIndexFill) return false;
+  return !(await countPassagesWithoutWords(config));
+}
+
+async function countWordsWhenReady(config, stems) {
+  return (await hasEveryWord(config)) ? countWords(config, stems) : null;
+}
+
+// Passages with any of these words, some from every part of the library.
+function samplePassagesSql(stems) {
+  const samples = stems.flatMap((stem) =>
+    Array.from(
+      { length: SAMPLE_PARTS },
+      (_value, part) => `SELECT id FROM (
+  SELECT rowid AS id FROM library_words
+  WHERE library_words MATCH ${sqlLiteral(`"${stem}"`)}
+    AND rowid >= (SELECT low + (high - low) * ${part} / ${SAMPLE_PARTS} FROM ends)
+  ORDER BY rowid LIMIT ${SAMPLE_PASSAGES}
+)`,
+    ),
+  );
+  return `WITH ends AS (
+  SELECT
+    (SELECT MIN(id) FROM library_chunks) AS low,
+    (SELECT MAX(id) FROM library_chunks) AS high
+)
+SELECT
+  file_id AS fileId,
+  text,
+  hex(text_compressed) AS textCompressedHex,
+  text_encoding AS textEncoding
+FROM library_chunks
+WHERE id IN (
+${samples.join("\nUNION\n")}
+);`;
+}
+
+async function samplePassages(config, stems) {
+  if (!stems.length || !(await hasEveryWord(config))) return [];
+  const rows = [];
+  for (let i = 0; i < stems.length; i += SAMPLE_WORDS) {
+    rows.push(
+      ...(await runSqliteJson(
+        config.databasePath,
+        samplePassagesSql(stems.slice(i, i + SAMPLE_WORDS)),
+      )),
+    );
+  }
+  return rows.map((row) => ({
+    fileId: Number(row.fileId),
+    text: decompressChunkText(row),
+  }));
+}
+
+// Passages by the total worth of the different words they contain, among those
+// that match a query, if there is one.
+function wordMatchSql({ words, fileIds, matching, limit }) {
+  const inside = insideFilesSql(fileIds, "rowid");
+  const most = limit ? `LIMIT ${sqlInteger(limit)}` : "";
+  const having = (query, worth) => `SELECT rowid AS id, ${worth} AS worth
+FROM library_words WHERE library_words MATCH ${sqlLiteral(query)}${inside}`;
+  const hits = words.map(([stem, worth]) =>
+    having(
+      matching ? `"${stem}" AND (${matching})` : `"${stem}"`,
+      Number(worth).toFixed(5),
+    ),
+  );
+  // What matches needs none of the words.
+  if (matching) hits.push(`SELECT * FROM (${having(matching, 0)} ${most})`);
+  return `SELECT id, SUM(worth) AS score FROM (${hits.join("\nUNION ALL\n")})
+GROUP BY id
+${limit ? `ORDER BY score DESC, id ${most}` : ""}`;
+}
+
+async function matchWords(config, groups) {
+  return Promise.all(
+    groups.map(async (group) => {
+      if (!group.words.length && !group.allOf?.length) return [];
+      const rows = await runSqliteJson(
+        config.databasePath,
+        `${wordMatchSql({
+          ...group,
+          matching: (group.allOf || [])
+            .map((stem) => `"${stem}"`)
+            .join(" AND "),
+        })};`,
+      );
+      return rows.map((row) => ({
+        id: Number(row.id),
+        score: Number(row.score),
+      }));
+    }),
+  );
+}
+
+function vectorFromHex(config, hex) {
+  if (!hex) return null;
+  const bytes = Uint8Array.from(Buffer.from(hex, "hex"));
+  return vectorStorageMode(config) === "int8"
+    ? new Int8Array(bytes.buffer)
+    : new Float32Array(bytes.buffer);
+}
+
+async function readPassages(config, ids, withVectors) {
+  if (!ids.length) return [];
+  const rows = await runSqliteJson(
+    config.databasePath,
+    `SELECT
+  ${rowSelectSql()}${withVectors ? ",\n  hex(v.embedding) AS vectorHex" : ""}
+FROM library_chunks c
+JOIN library_files f ON f.id = c.file_id
+${withVectors ? "LEFT JOIN library_chunks_vec v ON v.chunk_id = c.id" : ""}
+WHERE c.id IN (${ids.map((id) => sqlInteger(id)).join(", ")});`,
+    withVectors
+      ? { loadExtensionPath: config.embedding.sqliteVecExtensionPath }
+      : {},
+  );
+  return rows.map((row) => ({
+    passage: normalizeResult(row, "library"),
+    vector: vectorFromHex(config, row.vectorHex),
+  }));
+}
+
+const retrieval = createRetrieval({
+  catalogue: readCatalogue,
+  countWords: countWordsWhenReady,
+  detectLanguage: questionLanguage,
+  embed: embedAnyLength,
+  matchWords,
+  nearest: nearestPassages,
+  passages: readPassages,
+  samplePassages,
+});
 
 async function searchVector(config, query, limit, fileIds = []) {
   if (!isVectorSearchConfigured(config)) return [];
@@ -4914,19 +5314,67 @@ function diversifyResults(
   }));
 }
 
+function resultLimit(config, options) {
+  return clampNumber(
+    options.limit || config.search.defaultLimit,
+    1,
+    config.search.maxLimit || 20,
+    5,
+  );
+}
+
+async function hasStoredVectors(config) {
+  if (!isVectorSearchConfigured(config)) return false;
+  const model = await getIndexedEmbeddingModel(config);
+  return model === config.embedding.model;
+}
+
+// The search described in library/retrieval.js. Null when it cannot be used:
+// for a library without vectors, above all.
+async function retrieveFromLibrary(query, options = {}) {
+  const config = resolveSearchConfigForMode(
+    options.config || loadLibraryConfig(),
+    options.mode,
+  );
+  if (!(await hasStoredVectors(config))) return null;
+  await initDatabase(config);
+  return retrieval.retrieve(query, {
+    config,
+    limit: resultLimit(config, options),
+    fileIds: sanitizeLibraryFileIds(options.fileIds),
+    complete: options.complete,
+    earlier: options.earlier,
+    signal: options.signal,
+    explain: options.explain,
+  });
+}
+
 async function searchLibrary(query, options = {}) {
+  return (await searchAndReport(query, options)).passages;
+}
+
+async function searchAndReport(query, options) {
+  if (!Array.isArray(options.semanticResults)) {
+    try {
+      const found = await retrieveFromLibrary(query, options);
+      if (found) return found;
+    } catch (error) {
+      options.signal?.throwIfAborted();
+      console.warn(
+        `[library] the search failed, trying the one for libraries without vectors: ${error.message}`,
+      );
+    }
+  }
+  return { passages: await searchWithoutVectors(query, options), report: {} };
+}
+
+async function searchWithoutVectors(query, options = {}) {
   const config = resolveSearchConfigForMode(
     options.config || loadLibraryConfig(),
     options.mode,
   );
   await initDatabase(config);
-  const maxLimit = config.search.maxLimit || 20;
-  const limit = clampNumber(
-    options.limit || config.search.defaultLimit,
-    1,
-    maxLimit,
-    5,
-  );
+  const limit = resultLimit(config, options);
   const candidateLimit = clampNumber(
     options.candidateLimit || DEFAULT_HYBRID_CANDIDATE_LIMIT,
     Math.max(limit, 10),
@@ -5216,11 +5664,13 @@ function buildLibraryContextPayload(results, options = {}) {
       },
     };
   }
+  // Not numbered: small models cite the numbers, and the reader does not see
+  // them.
   const passages = trimmed
-    .map((result, index) => {
+    .map((result) => {
       const sourceLine = `${result.title}${result.author ? ` by ${result.author}` : ""}`;
       const headingLine = result.heading ? `\nHeading: ${result.heading}` : "";
-      return `Passage ${index + 1}\nWork: ${sourceLine}${headingLine}\nText:\n${result.text}`;
+      return `Work: ${sourceLine}${headingLine}\nText:\n${result.text}`;
     })
     .join("\n\n");
   const modeInstruction = strict
@@ -5246,7 +5696,15 @@ function buildLibraryContext(results, options = {}) {
   return buildLibraryContextPayload(results, options).context;
 }
 
-async function buildChatLibraryContext(query, requestOptions = {}) {
+// `complete` sends chat messages to the model that will answer and resolves to
+// its reply. The search uses it to put the question into the languages of the
+// library; without it the question is searched for as it is. `signal` stops the
+// search when the reader gives up.
+async function buildChatLibraryContext(
+  query,
+  requestOptions = {},
+  { complete, signal } = {},
+) {
   const config = loadLibraryConfig();
   const modeName = String(requestOptions?.mode || "").toLowerCase();
   const modeKey = SEARCH_MODE_KEYS.includes(modeName) ? modeName : "ollama";
@@ -5274,12 +5732,15 @@ async function buildChatLibraryContext(query, requestOptions = {}) {
   }
   const { retrievalQuery, userInstruction, hasQuotedScope } =
     splitQueryForRetrieval(query);
-  const results = await searchLibrary(query, {
+  const { passages: results, report } = await searchAndReport(query, {
     config,
     mode: modeKey,
     limit: chatSettings.limit,
     sourceHints: requestOptions?.sourceHints,
     fileIds: requestOptions?.fileIds,
+    earlier: requestOptions?.earlier,
+    complete,
+    signal,
   });
   const payload = buildLibraryContextPayload(results, chatSettings);
   let contextText = payload.context;
@@ -5295,6 +5756,8 @@ async function buildChatLibraryContext(query, requestOptions = {}) {
   }
   return {
     enabled: true,
+    // The language of the question, known from its translations.
+    language: report.language || null,
     results,
     contextResults: payload.contextResults,
     contextMeta: payload.meta,
@@ -5329,6 +5792,10 @@ async function getLibraryStatus() {
     })),
     search: {
       keywordEnabled: config.search.keywordEnabled,
+      // Share of the word index that is ready while it is being filled.
+      keywordProgress: wordIndexFill
+        ? wordIndexFill.filled / wordIndexFill.total
+        : null,
       defaultLimit: config.search.defaultLimit,
       maxLimit: config.search.maxLimit,
       maxContextChars: config.search.maxContextChars,
@@ -5503,12 +5970,15 @@ module.exports = {
   initDatabase,
   listIndexedLibraryFiles,
   loadLibraryConfig,
+  prepareLibrary,
   normalizeChatIntegration,
   normalizeConfig,
   saveLibraryChatSettings,
   saveLibraryConfig,
   searchLibrary,
   searchLibraryFiles,
+  fillWordIndex,
+  retrieveFromLibrary,
   splitQueryForRetrieval,
   detectLanguageHint,
   embeddingModelProfile,

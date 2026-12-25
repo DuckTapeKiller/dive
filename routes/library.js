@@ -12,6 +12,7 @@ const {
   indexLibrary,
   listIndexedLibraryFiles,
   loadLibraryConfig,
+  prepareLibrary,
   saveLibraryConfig,
   saveLibraryChatSettings,
   searchLibrary,
@@ -317,6 +318,15 @@ module.exports = function createLibraryDomain(deps) {
     }
   }
 
+  // After an update, or when keyword search has just been switched on. An
+  // index run does the same before it starts.
+  function prepareInBackground() {
+    if (activeLibraryIndexJob) return;
+    prepareLibrary().catch((error) => {
+      console.error("[library] could not prepare the library:", error.message);
+    });
+  }
+
   async function handleRequest(ctx) {
     const { req, urlPath, requestUrl, send } = ctx;
 
@@ -368,6 +378,7 @@ module.exports = function createLibraryDomain(deps) {
         const nextConfig =
           body.config && typeof body.config === "object" ? body.config : body;
         const config = saveLibraryConfig(nextConfig);
+        prepareInBackground();
         send(200, { ok: true, config });
       } catch (e) {
         send(e.statusCode || 500, { error: e.message });
@@ -666,6 +677,7 @@ module.exports = function createLibraryDomain(deps) {
   return {
     handleRequest,
     resumePersistedLibraryIndexJob,
+    prepareInBackground,
     // Read by the llama.cpp preset sync, which must not restart the embedding
     // router while an index run is streaming through it.
     isIndexJobRunning: () => !!activeLibraryIndexJob,

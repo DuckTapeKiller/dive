@@ -60,6 +60,14 @@ function startUpstream() {
         }
         seen.push({ url: req.url, body: parsed });
 
+        // The embedding server of the library: every text means the same.
+        if (req.url === "/api/embed") {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          const embeddings = parsed.input.map(() => Array(768).fill(1));
+          res.end(JSON.stringify({ embeddings }));
+          return;
+        }
+
         // LM Studio mode loads the model before chatting (/api/v0/models then
         // /api/v1/models/load). Answer those immediately: only the chat call
         // should ever be made to hang, or the abort test would be exercising
@@ -149,6 +157,11 @@ function startUpstream() {
           script.kind === "tool" && !isFollowUp
             ? [script.toolText]
             : script.chunks;
+
+        if (isOllama && parsed.stream === false) {
+          res.end(ollamaChunk({ message: { content: chunks.join("") } }));
+          return;
+        }
 
         for (const c of chunks) {
           res.write(
@@ -575,4 +588,102 @@ test("/api/cloud/chat/stream: deleting a conversation mid-turn does not resurrec
     200,
     "a cloud conversation deleted mid-turn came back when the turn finished",
   );
+});
+
+test("the library search asks the model of every mode, and Stop works there too", async (t) => {
+  // Before it searches, the library has the model put the question into the
+  // languages of the books. A Stop in the meantime must stop that, and the
+  // answer must not be started afterwards.
+  const books = path.join(dataDir, "books");
+  fs.mkdirSync(books);
+  fs.writeFileSync(
+    path.join(books, "hedgehog.txt"),
+    "The hedgehog sleeps through the winter and eats beetles and worms when it wakes up in the garden.\n".repeat(
+      8,
+    ),
+  );
+  fs.writeFileSync(
+    path.join(books, "faro.txt"),
+    "El faro de la isla se enciende cuando cae la tarde y los barcos esperan la luz para entrar en el puerto.\n".repeat(
+      8,
+    ),
+  );
+  await post("/api/library/config", {
+    sources: [
+      { name: "Books", type: "book", path: books, extensions: [".txt"] },
+    ],
+    embedding: {
+      enabled: true,
+      model: "fake-embedder",
+      ollamaBaseUrl: `http://127.0.0.1:${UPSTREAM_PORT}`,
+    },
+  });
+  await post("/api/library/index", {});
+  let index;
+  do {
+    await new Promise((r) => setTimeout(r, 100));
+    index = await (await fetch(`${BASE}/api/library/index`)).json();
+  } while (index.running);
+  if (!index.status.embedding?.sqliteVecConfigured) {
+    return t.skip("no sqlite-vec for this system");
+  }
+  assert.strictEqual(index.status.embeddings, 2, JSON.stringify(index.job));
+
+  for (const [endpoint, mode] of [...ENDPOINTS, ["/api/cloud/chat/stream"]]) {
+    const ask = (signal) =>
+      fetch(`${BASE}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: "¿Qué come el erizo?",
+          history: [],
+          model: "fake-model",
+          library: { enabled: true, limit: 1 },
+          saveConv: `library-${mode || "cloud"}`,
+          convTitle: "Library",
+        }),
+        signal,
+      });
+    const asked = () =>
+      seen
+        .filter((request) => request.body.messages)
+        .map((request) => request.body.messages.at(-1).content);
+
+    script = {
+      kind: "text",
+      chunks: ['{"en": "What does the hedgehog eat?", ', '"es": "¿Qué come?"}'],
+    };
+    seen = [];
+    const events = await readEvents(await ask());
+    const found = events.find((event) => event.type === "library_results");
+    assert.match(asked()[0], /in English and in Spanish/, endpoint);
+    assert.match(
+      found?.passages?.[0]?.text || "",
+      /beetles/,
+      `${endpoint}: the translation did not reach the search`,
+    );
+
+    script = { kind: "hang" };
+    seen = [];
+    upstreamClosed = [];
+    const reader = new AbortController();
+    const turn = ask(reader.signal).then((res) => res.text());
+    const until = async (done) => {
+      const deadline = Date.now() + 3000;
+      while (Date.now() < deadline && !done()) {
+        await new Promise((r) => setTimeout(r, 20));
+      }
+    };
+    await until(() => asked().length);
+    reader.abort();
+    await assert.rejects(turn, { name: "AbortError" }, endpoint);
+    await until(() => upstreamClosed.length);
+    assert.strictEqual(upstreamClosed.length, 1, `${endpoint} kept asking`);
+    await new Promise((r) => setTimeout(r, 400));
+    assert.strictEqual(
+      asked().length,
+      1,
+      `${endpoint} asked the model again after Stop: ${asked().at(-1)}`,
+    );
+  }
 });

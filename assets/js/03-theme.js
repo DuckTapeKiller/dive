@@ -316,7 +316,7 @@ function normalizeDatabaseConfig(raw) {
     ...normalizeSearchAlgorithmValues(search, SEARCH_ALGORITHM_DEFAULTS),
   };
   return {
-    version: 1,
+    version: 2,
     databasePath:
       String(source.databasePath || defaults.databasePath || "").trim() ||
       "~/dive/library.sqlite",
@@ -1209,13 +1209,20 @@ function renderSavedDatabaseStatus(status) {
   const sourceCount = Array.isArray(status.sources)
     ? status.sources.filter((source) => source.exists).length
     : 0;
-  const vectorLabel = status.embedding?.sqliteVecConfigured
-    ? `sqlite-vec ${status.embedding?.quantization || "int8"}`
-    : status.embedding?.enabled
-      ? "semantic waiting"
-      : status.search?.keywordEnabled
-        ? "FTS5 only"
-        : "compact only";
+  const keywordProgress = status.search?.keywordProgress;
+  const keywordLabel =
+    typeof keywordProgress === "number"
+      ? ` | keyword index ${Math.floor(keywordProgress * 100)}%`
+      : "";
+  const vectorLabel = `${
+    status.embedding?.sqliteVecConfigured
+      ? `sqlite-vec ${status.embedding?.quantization || "int8"}`
+      : status.embedding?.enabled
+        ? "semantic waiting"
+        : status.search?.keywordEnabled
+          ? "FTS5 only"
+          : "compact only"
+  }${keywordLabel}`;
   const sqliteLabel = status.sqliteAvailable
     ? status.sqliteCanLoadExtensions
       ? `extensions on | ${basenameFromPath(status.sqliteExtensionPath || status.sqlitePath)}`

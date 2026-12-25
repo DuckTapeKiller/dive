@@ -1692,6 +1692,7 @@ function buildLocalOpenAiRequest(
   images,
   params,
   tools,
+  extraBody,
 ) {
   const p = sanitizeLocalParams(params);
   const outMessages = applyOpenAiImages(messages, images);
@@ -1719,6 +1720,7 @@ function buildLocalOpenAiRequest(
   if (model) body.model = model;
   // Native OpenAI tool calling (skills + MCP as JSON schemas).
   if (Array.isArray(tools) && tools.length) body.tools = tools;
+  Object.assign(body, extraBody);
   return {
     url: buildCloudEndpoint(baseUrl, "/chat/completions"),
     headers: { "Content-Type": "application/json" },
@@ -1733,6 +1735,7 @@ async function streamLocalOpenAiCompletion({
   images,
   params,
   tools,
+  extraBody,
   signal,
   onDelta,
   onUsage,
@@ -1746,6 +1749,7 @@ async function streamLocalOpenAiCompletion({
     images,
     params,
     tools,
+    extraBody,
   );
   let upstreamRes;
   try {
@@ -2152,6 +2156,31 @@ function extractRecentLibrarySourceHints(history, limit = 4) {
   return hints;
 }
 
+// What was said just before: the last two questions, oldest first, how the last
+// answer began and the book it drew on most. A question such as "and in his
+// later books?" can only be looked up together with it.
+function extractRecentTalk(history, [book] = []) {
+  const said = (role) =>
+    (Array.isArray(history) ? history : [])
+      .filter((item) => item?.role === role && typeof item.content === "string")
+      .map((item) =>
+        item.content
+          .replace(/^\s*<(think|thought)>[\s\S]*?<\/\1>/i, "")
+          .replace(/[*_#`]+/g, "")
+          .replace(/\s+/g, " ")
+          .trim(),
+      )
+      .filter(Boolean);
+  // A pasted or attached text has its question before or after it.
+  const ends = (text) =>
+    text.length > 500 ? `${text.slice(0, 250)} … ${text.slice(-250)}` : text;
+  return {
+    questions: said("user").slice(-2).map(ends),
+    answer: (said("assistant").pop() || "").slice(0, 400),
+    book,
+  };
+}
+
 function buildPiPromptWithLibraryContext(message, contextMessage) {
   if (!contextMessage?.content) return message;
   return `${contextMessage.content}\n\nUser request:\n${message}`;
@@ -2170,8 +2199,9 @@ function getLibraryRequestForCommand(
 ) {
   const base = library && typeof library === "object" ? library : {};
   const sourceHints = extractRecentLibrarySourceHints(history);
+  const earlier = extractRecentTalk(history, sourceHints);
   if (!isDatabaseSlashCommand(command)) {
-    const request = { ...base };
+    const request = { ...base, earlier };
     // Server-resolved chat mode wins over anything in the client payload so
     // per-mode search algorithm settings cannot be spoofed cross-mode.
     if (mode) request.mode = mode;
@@ -2183,6 +2213,7 @@ function getLibraryRequestForCommand(
     enabled: true,
     strict: true,
     sourceHints,
+    earlier,
     ...(mode ? { mode } : {}),
   };
 }
@@ -3069,6 +3100,7 @@ require("./skills.js").migrateLegacyLessons(DATA_DIR);
 server.listen(PORT, "127.0.0.1", () => {
   console.log("Running securely on http://127.0.0.1:" + PORT);
   libraryDomain.resumePersistedLibraryIndexJob();
+  libraryDomain.prepareInBackground();
 });
 
 // SV-18: Graceful shutdown handler

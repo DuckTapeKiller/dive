@@ -15,7 +15,7 @@ const {
 } = require("./chat-local-request.js");
 const { isToolErrorResult } = require("../server/trace.js");
 const {
-  detectLanguage,
+  questionLanguage,
   withReplyLanguage,
   withLanguageReminder,
   needsRewrite,
@@ -539,6 +539,7 @@ module.exports = function createChatDomain(deps) {
         : withSharedSystemPrompt(messages, false, modeId, promptOverlay);
       let librarySourceResults = [];
       let libraryPassages = [];
+      let libraryLanguage = null;
       let databaseContextEnabled = false;
       let output = "";
       let usage = null;
@@ -575,11 +576,46 @@ module.exports = function createChatDomain(deps) {
       const maxRounds = agentModeEnabled
         ? Math.min(50, Math.max(1, Number(conf.agentMaxRounds) || 25))
         : 6;
+      // Whether THIS model needs its system blocks merged. Resolved once; the
+      // merge itself happens per send, on a copy, because requestMessages grows
+      // as tool results are appended.
+      const mergeSystem = wantsSingleSystemMessage(conf, model);
+      // One reply without tools, for the language rewrite and for the library.
+      const askOnce = async (messages, options = {}) => {
+        let text = "";
+        await streamLocalOpenAiCompletion({
+          baseUrl,
+          model,
+          messages: mergeSystem
+            ? collapseLeadingSystemMessages(messages)
+            : messages,
+          params: { ...params, ...options.params },
+          extraBody: options.extraBody,
+          signal: options.signal || abortController.signal,
+          onDelta: (delta) => {
+            text += delta;
+          },
+        });
+        return text;
+      };
       if (!systemOverride) {
         try {
           const libraryContext = await buildChatLibraryContext(
             libraryQuery,
             getLibraryRequestForCommand(library, slashCommand, history, modeId),
+            {
+              signal: abortController.signal,
+              complete: (messages, { signal }) =>
+                askOnce(messages, {
+                  signal,
+                  params: { temperature: 0 },
+                  // Only llama.cpp documents this switch.
+                  extraBody:
+                    modeId === "llamacpp"
+                      ? { chat_template_kwargs: { enable_thinking: false } }
+                      : {},
+                }),
+            },
           );
           if (libraryContext.enabled) {
             databaseContextEnabled = true;
@@ -595,6 +631,7 @@ module.exports = function createChatDomain(deps) {
               requestMessages,
               libraryContext.contextMessage,
             );
+            libraryLanguage = libraryContext.language;
             librarySourceResults = serializeLibraryResults(
               getLibraryContextSourceResults(libraryContext),
               getLibraryRequestForCommand(library, slashCommand, history),
@@ -812,17 +849,12 @@ module.exports = function createChatDomain(deps) {
       // message, so the image notice has to go on after it.
       requestMessages = withAttachedImageNotice(requestMessages, turnImages);
 
-      // Whether THIS model needs its system blocks merged. Resolved once; the
-      // merge itself happens per send, on a copy, because requestMessages grows
-      // as tool results are appended.
-      const mergeSystem = wantsSingleSystemMessage(conf, model);
-
       // The answer is in the language of the question, named — see
       // reply-language.js. Not for a system override: those are utility calls
       // (a rewrite, a translation) that set their own terms.
       const askedLanguage = systemOverride
         ? null
-        : detectLanguage(originalMessage);
+        : libraryLanguage || questionLanguage(originalMessage);
       requestMessages = withReplyLanguage(requestMessages, askedLanguage);
 
       let round = 0;
@@ -1009,28 +1041,9 @@ module.exports = function createChatDomain(deps) {
       // tools, in the language of the question.
       const rewriteTo = systemOverride
         ? null
-        : needsRewrite(originalMessage, output);
+        : needsRewrite(originalMessage, output, askedLanguage);
       if (rewriteTo) {
-        output = await rewriteInLanguage(
-          output,
-          rewriteTo,
-          async (messages) => {
-            let text = "";
-            await streamLocalOpenAiCompletion({
-              baseUrl,
-              model,
-              messages: mergeSystem
-                ? collapseLeadingSystemMessages(messages)
-                : messages,
-              params,
-              signal: abortController.signal,
-              onDelta: (delta) => {
-                text += delta;
-              },
-            });
-            return text;
-          },
-        );
+        output = await rewriteInLanguage(output, rewriteTo, askOnce);
       }
       emit({ type: "delta", delta: "", response: output });
 
@@ -2443,6 +2456,7 @@ module.exports = function createChatDomain(deps) {
           : withSharedSystemPrompt(messages, false, "cloud", promptOverlay);
         let librarySourceResults = [];
         let libraryPassages = [];
+        let libraryLanguage = null;
         let databaseContextEnabled = false;
         let output = "";
         let usage = null;
@@ -2468,6 +2482,21 @@ module.exports = function createChatDomain(deps) {
         // Tracks whether model-callable skills are offered this turn.
         // Stays false in hard-mode (systemOverride), DB-context, and slash commands.
         let cloudSkillsEnabled = false;
+        // One reply without tools, for the language rewrite and for the
+        // library.
+        const askOnce = async (messages, { signal } = {}) => {
+          let raw = "";
+          await streamCloudCompletion({
+            provider,
+            settings,
+            messages,
+            signal: signal || abortController.signal,
+            onDelta: (delta) => {
+              raw += delta;
+            },
+          });
+          return splitLeadingThought(raw).answer;
+        };
         if (!systemOverride) {
           try {
             const libraryContext = await buildChatLibraryContext(
@@ -2478,6 +2507,7 @@ module.exports = function createChatDomain(deps) {
                 history,
                 "cloud",
               ),
+              { signal: abortController.signal, complete: askOnce },
             );
             if (libraryContext.enabled) {
               databaseContextEnabled = true;
@@ -2491,6 +2521,7 @@ module.exports = function createChatDomain(deps) {
                 requestMessages,
                 libraryContext.contextMessage,
               );
+              libraryLanguage = libraryContext.language;
               librarySourceResults = serializeLibraryResults(
                 getLibraryContextSourceResults(libraryContext),
                 getLibraryRequestForCommand(library, slashCommand, history),
@@ -2594,7 +2625,7 @@ module.exports = function createChatDomain(deps) {
         // reply-language.js. Not for a system override (utility calls).
         const askedLanguage = systemOverride
           ? null
-          : detectLanguage(originalMessage);
+          : libraryLanguage || questionLanguage(originalMessage);
         requestMessages = withReplyLanguage(requestMessages, askedLanguage);
         for (let round = 0; ; round += 1) {
           // Per-round parser state: peel a leading <thought>/<think> reasoning
@@ -2793,25 +2824,9 @@ module.exports = function createChatDomain(deps) {
         // Still in another language: rewrite it once in the question's.
         const rewriteTo = systemOverride
           ? null
-          : needsRewrite(originalMessage, output);
+          : needsRewrite(originalMessage, output, askedLanguage);
         if (rewriteTo) {
-          output = await rewriteInLanguage(
-            output,
-            rewriteTo,
-            async (messages) => {
-              let raw = "";
-              await streamCloudCompletion({
-                provider,
-                settings,
-                messages,
-                signal: abortController.signal,
-                onDelta: (delta) => {
-                  raw += delta;
-                },
-              });
-              return splitLeadingThought(raw).answer;
-            },
-          );
+          output = await rewriteInLanguage(output, rewriteTo, askOnce);
         }
         emit({ type: "delta", delta: "", response: output });
 
@@ -2894,6 +2909,7 @@ module.exports = function createChatDomain(deps) {
       // Stop MUST stop: once the client disconnects, no further model rounds
       // may run and the zombie answer must never be saved.
       let clientGone = false;
+      const abortController = new AbortController();
       let upstreamReq = null;
       let upstreamRes = null;
       try {
@@ -2974,6 +2990,18 @@ module.exports = function createChatDomain(deps) {
           "X-Accel-Buffering": "no",
         });
 
+        // Response-side close: see the local handler note — req "close" does
+        // not fire on client disconnect. Watched from here on, because the
+        // library search asks the model too.
+        res.on("close", () => {
+          if (!finished) {
+            clientGone = true;
+            abortController.abort();
+            if (upstreamReq) upstreamReq.destroy();
+            if (upstreamRes) upstreamRes.destroy();
+          }
+        });
+
         const opts = {
           ...ollamaConn(),
           path: "/api/chat",
@@ -2986,6 +3014,7 @@ module.exports = function createChatDomain(deps) {
         let emittedThinkingStart = false;
         let librarySourceResults = [];
         let libraryPassages = [];
+        let libraryLanguage = null;
         const traceEvents = [];
         let transientLibraryContextMessage = null;
         let databasePriorityForLibraryTurn = false;
@@ -3010,6 +3039,31 @@ module.exports = function createChatDomain(deps) {
         emitSlashCommand(emit, slashCommand);
         emitAgentSkillCommand(emit, skillTurn.command);
 
+        // One reply from Ollama without tools or streaming, for the language
+        // rewrite and for the library.
+        const ollamaOnce = (oneShotMessages, { signal, ...extra } = {}) =>
+          new Promise((resolve, reject) => {
+            const payload = JSON.stringify({
+              model,
+              messages: sanitizeModelMessages(oneShotMessages),
+              stream: false,
+              ...(safeOptions ? { options: safeOptions } : {}),
+              ...extra,
+            });
+            const once = http.request({ ...opts, signal }, (onceRes) => {
+              let data = "";
+              onceRes.on("data", (c) => (data += c));
+              onceRes.on("end", () => {
+                try {
+                  resolve(String(JSON.parse(data)?.message?.content || ""));
+                } catch (e) {
+                  reject(e);
+                }
+              });
+            });
+            once.on("error", reject);
+            once.end(payload);
+          });
         try {
           const libraryContext = await buildChatLibraryContext(
             libraryQuery,
@@ -3019,6 +3073,11 @@ module.exports = function createChatDomain(deps) {
               history,
               "ollama",
             ),
+            {
+              signal: abortController.signal,
+              complete: (oneShotMessages, { signal }) =>
+                ollamaOnce(oneShotMessages, { signal, think: false }),
+            },
           );
           if (libraryContext.enabled) {
             if (libraryContext.contextMessage) {
@@ -3036,6 +3095,7 @@ module.exports = function createChatDomain(deps) {
                 );
               }
             }
+            libraryLanguage = libraryContext.language;
             librarySourceResults = serializeLibraryResults(
               getLibraryContextSourceResults(libraryContext),
               getLibraryRequestForCommand(library, slashCommand, history),
@@ -3055,6 +3115,7 @@ module.exports = function createChatDomain(deps) {
         } catch (e) {
           emit({ type: "library_error", error: e.message });
         }
+        if (clientGone) return;
 
         // Same reason as the local/cloud paths: tell the model the attachment
         // is visible to it, so it stops asking for an image it already has.
@@ -3153,7 +3214,8 @@ module.exports = function createChatDomain(deps) {
         let budgetExhausted = false;
         // The answer is in the language of the question, named — see
         // reply-language.js.
-        const askedLanguage = detectLanguage(originalMessage);
+        const askedLanguage =
+          libraryLanguage || questionLanguage(originalMessage);
         {
           // The client builds Ollama's tool prompt and knows nothing of plugin
           // tools, which travel natively; their mandatory rules are added here
@@ -3174,33 +3236,14 @@ module.exports = function createChatDomain(deps) {
           messages.length = 0;
           messages.push(...named);
         }
-        // One reply from Ollama without tools or streaming, for the rewrite.
-        const ollamaOnce = (oneShotMessages) =>
-          new Promise((resolve, reject) => {
-            const payload = JSON.stringify({
-              model,
-              messages: sanitizeModelMessages(oneShotMessages),
-              stream: false,
-              ...(safeOptions ? { options: safeOptions } : {}),
-            });
-            const once = http.request(opts, (onceRes) => {
-              let data = "";
-              onceRes.on("data", (c) => (data += c));
-              onceRes.on("end", () => {
-                try {
-                  resolve(String(JSON.parse(data)?.message?.content || ""));
-                } catch (e) {
-                  reject(e);
-                }
-              });
-            });
-            once.on("error", reject);
-            once.end(payload);
-          });
         // An answer still in another language is rewritten once before it is
         // saved and the turn is closed.
         const settleAnswerLanguage = async () => {
-          const rewriteTo = needsRewrite(originalMessage, output);
+          const rewriteTo = needsRewrite(
+            originalMessage,
+            output,
+            askedLanguage,
+          );
           if (!rewriteTo) return;
           output = await rewriteInLanguage(output, rewriteTo, ollamaOnce);
           emit({ type: "delta", delta: "", response: output });
@@ -3534,16 +3577,6 @@ module.exports = function createChatDomain(deps) {
         };
 
         startStream(0);
-
-        // Response-side close: see the local handler note — req "close" does
-        // not fire on client disconnect.
-        res.on("close", () => {
-          if (!finished) {
-            clientGone = true;
-            if (upstreamReq) upstreamReq.destroy();
-            if (upstreamRes) upstreamRes.destroy();
-          }
-        });
       } catch (e) {
         if (!res.writableEnded) {
           if (!res.headersSent) {

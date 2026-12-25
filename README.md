@@ -83,7 +83,8 @@ Dive drives `pi --mode rpc` and mirrors the terminal experience:
 Build a private SQLite index over Calibre EPUB folders and TXT/Markdown notes, then let any mode answer from your own books with cited passages.
 
 - **Zero setup**: Dive bundles the official SQLite 3.53.3 CLI and the sqlite-vec v0.1.9 extension — semantic vector search works out of the box on a fresh machine. No Homebrew, no Python, no manual extension installs. (Custom builds can still be pointed to via the override field or `SQLITE3_PATH`.)
-- Hybrid retrieval: semantic vectors (int8-quantized, local embedding model via LM Studio/Ollama), keyword FTS, and a compact index.
+- **Ask in one language, find in another**: the question is put into the main languages of your library (English, Spanish, French, Portuguese, Italian or German), so one asked in English also finds the answer in a Spanish book.
+- Hybrid retrieval: semantic vectors (int8-quantized, local embedding model via LM Studio/Ollama) and a word index, weighed together for every question; the best passages are read a second time before they reach the model.
 - Per-mode **Database Context** toggle (also in the side panel), a per-mode **book filter** (restrict answers to up to 10 books), `/db` for database-only answers.
 - Long index jobs survive restarts (auto-resume), report progress live, and log embedding errors to `~/dive/library-index-errors.jsonl`.
 

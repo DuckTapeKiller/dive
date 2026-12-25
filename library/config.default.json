@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "databasePath": "~/dive/library.sqlite",
   "sources": [
     {
@@ -22,7 +22,7 @@
     "maxChars": 3200
   },
   "search": {
-    "keywordEnabled": false,
+    "keywordEnabled": true,
     "defaultLimit": 5,
     "maxLimit": 50,
     "maxContextChars": 12000,

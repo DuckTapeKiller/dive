@@ -98,7 +98,8 @@ Two practical notes:
 
 Contract tests for every streaming endpoint including Cloud; the upload API; the
 conversations API; MCP leases and shutdown; the Pi RPC bridge, SSE replay and
-library semantics; the library lifecycle; mode registry, mode switching and
+library semantics; the library lifecycle and its search, over small made-up
+books and a stand-in embedding server; mode registry, mode switching and
 abort; shutdown ordering; packaging; skills; slash commands; research quality;
 attachment loss; and the frontend renderer.
 
