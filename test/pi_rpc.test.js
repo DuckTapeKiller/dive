@@ -164,9 +164,20 @@ function handle(command) {
     promptNumber += 1;
     log({ promptNumber, message: command.message, images: command.images || [] });
     emit({ type: "agent_start" });
+    // Gives up on its first question and asks another one.
+    if (/asks twice/.test(String(command.message || ""))) {
+      emit({ type: "extension_ui_request", id: "ask-1", method: "confirm", title: "Run it?" });
+      setTimeout(() => emit({ type: "extension_ui_request", id: "ask-2", method: "confirm", title: "Run this one?" }), 100);
+      return;
+    }
     // A "slow" prompt stays active long enough for the next one to queue
     // behind it deterministically.
     setTimeout(() => finishPrompt(command, promptNumber), /slow/.test(String(command.message || "")) ? 2500 : 20);
+    return;
+  }
+  if (command.type === "extension_ui_response") {
+    log({ answered: command.id, confirmed: command.confirmed });
+    finishPrompt(command, promptNumber);
     return;
   }
   if (command.type === "abort") {
@@ -527,3 +538,79 @@ test("Stop aborts the agent, an in-flight retry, and a running bash command", as
     "abort_bash should precede abort so the agent cannot settle first",
   );
 });
+
+test(
+  "an answer Pi no longer waits for is refused, and the turn goes on",
+  { timeout: 15_000 },
+  async (t) => {
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "dive-pi-late-"));
+    const fake = await makeFakePi(tempDir);
+    const domain = createPiDomain(makeDeps({ tempDir, ...fake }));
+    const server = createHttpServer(domain);
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+    t.after(async () => {
+      domain.api.shutdownAll();
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    const stream = await fetch(`${baseUrl}/api/pi/stream`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        saveConv: "late-answer",
+        convTitle: "Late",
+        message: "asks twice",
+        history: [],
+        mode: "pi",
+      }),
+    });
+    const answers = [];
+    let text = "";
+    for await (const part of stream.body) {
+      text += Buffer.from(part).toString("utf8");
+      const asked = parseNdjson(
+        text.slice(0, text.lastIndexOf("\n") + 1),
+      ).filter(({ type }) => type === "needs_ui");
+      if (asked.length < 2 || answers.length) continue;
+      for (const { sessionId, request } of asked) {
+        answers.push(
+          await post(baseUrl, "/api/pi/respond", {
+            sessionId,
+            streaming: true,
+            uiResponse: {
+              type: "extension_ui_response",
+              id: request.id,
+              confirmed: true,
+            },
+          }),
+        );
+      }
+    }
+
+    assert.deepStrictEqual(
+      answers.map(({ response }) => response.status),
+      [409, 200],
+    );
+    assert.match(answers[0].value.error, /no longer waiting/);
+    const last = parseNdjson(text).at(-1);
+    assert.strictEqual(last.type, "done");
+    assert.strictEqual(last.response, "hello world");
+    assert.deepStrictEqual(
+      parseNdjson(fs.readFileSync(fake.logPath, "utf8")).filter(
+        ({ answered }) => answered,
+      ),
+      [{ answered: "ask-2", confirmed: true }],
+    );
+
+    // A request that fails is answered as well.
+    const failed = await post(baseUrl, "/api/pi", {
+      saveConv: "x".repeat(201),
+      message: "hello",
+    });
+    assert.strictEqual(failed.response.status, 400);
+    assert.match(failed.value.error, /Invalid Pi conversation ID/);
+  },
+);

@@ -15,6 +15,7 @@ const {
   stemWords,
   surnames,
 } = require("../library/words");
+const { nameChapters } = require("../library/chapters");
 const {
   buildPassages,
   splitLong,
@@ -178,15 +179,16 @@ test("a passage is read in stretches that join short lines", () => {
 });
 
 function passagesOf(texts, { max = 400, min = 80 } = {}) {
-  return buildPassages(
-    texts.map((text, i) => ({ text, startLine: i + 1, endLine: i + 1 })),
-    {
-      max,
-      min,
-      sectionOf: ({ text }) => text.match(/^# (.+)$/)?.[1] || "",
-      labelOf: ({ text }) => (/^[A-Z ]{4,}$/.test(text) ? text : ""),
-    },
-  );
+  const paragraphs = texts.map((text, i) => ({
+    text,
+    startLine: i + 1,
+    endLine: i + 1,
+  }));
+  return buildPassages(nameChapters(paragraphs), {
+    max,
+    min,
+    looksLikeTitle: ({ text }) => /^[A-Z ]{4,}$/.test(text),
+  });
 }
 
 test("passages hold the whole book, in order, none longer than allowed", () => {

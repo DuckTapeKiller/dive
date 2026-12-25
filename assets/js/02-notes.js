@@ -381,7 +381,11 @@ async function readJsonResponse(res, contextLabel) {
     } catch (_e) {
       /* not JSON: the raw text is the best there is */
     }
-    throw new Error(`${contextLabel} failed (${res.status}): ${details}`);
+    const error = new Error(
+      `${contextLabel} failed (${res.status}): ${details}`,
+    );
+    error.status = res.status;
+    throw error;
   }
   if (!raw || !raw.trim()) {
     throw new Error(`${contextLabel} returned an empty response body.`);

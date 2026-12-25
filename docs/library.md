@@ -34,6 +34,14 @@ bibliography pages are left out. Embedding failures are retried three times with
 backoff (`EMBEDDING_RETRY_ATTEMPTS`), and a text the model finds too long is
 shortened instead of skipped.
 
+Every passage carries the name of its chapter, which is shown with the source
+and can be searched for. An EPUB's own table of contents gives the names, and a
+heading inside a chapter names what follows it. In a book without a usable table
+of contents, and in notes, the headings and numbered titles ("Chapter 3") are
+all there is. A line in capitals names nothing, because it is more often a
+dedication or a sign on a wall than a title, and neither does a name that would
+cover four fifths of a book. The rules are in `chapters.js`.
+
 Next to the vectors there is a word index, `library_words`. It holds the words
 of every passage without accents or endings, so that "religión" also finds
 "religiones". Dive fills it by itself: when the app starts, or when the setting
@@ -49,7 +57,10 @@ given, and the database grows to two or three times its size, not by a tenth.
 A library indexed by an earlier version keeps its passages and does not have to
 be indexed again. New and changed books get the new ones, and so does a book
 whose passages are too long for the embedding model, as long as it has no
-vectors yet.
+vectors yet. The names of the chapters are not part of the vectors, so Dive
+corrects those of the books it already has in the background: once, in about a
+quarter of a second for each book. A book whose file is not there keeps its
+names until a later start.
 
 Chunking parameters are configurable, and old saved configs carrying superseded
 defaults are migrated rather than honoured — see `normalizeChatIntegration` in

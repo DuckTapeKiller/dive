@@ -1,11 +1,13 @@
 "use strict";
 
-// Fills the word index in a thread of its own. See completeWordIndex().
+// Does a long task of the library in a thread of its own. See runInThread().
 
 const { parentPort, workerData } = require("worker_threads");
-const { fillWordIndex } = require("./store");
+const { fillWordIndex, renameChapters } = require("./store");
 
-fillWordIndex(workerData.config, {
+const tasks = { fillWordIndex, renameChapters };
+
+tasks[workerData.task](workerData.config, {
   onProgress: (progress) => parentPort.postMessage(progress),
 }).catch((error) => {
   // Thrown outside the promise so that it reaches the thread that started this.

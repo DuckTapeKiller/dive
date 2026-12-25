@@ -51,15 +51,13 @@ function splitLong(rawText, max) {
 
 // A book as passages of at most `max` characters. Whole paragraphs stay
 // together when they fit, and a paragraph that does not is cut between
-// sentences. A new section starts a new passage; a mere label, such as the name
-// of a speaker in a play, only does when the passage is already half full.
+// sentences. A new chapter or section starts a new passage; a line that only
+// looks like a title, such as the name of a speaker in a play, does when the
+// passage is already half full.
 //
-//   sectionOf(paragraph)   the title of the section it opens, or ""
-//   labelOf(paragraph)     the title it looks like, or ""
-function buildPassages(paragraphs, { max, min, sectionOf, labelOf }) {
+// The paragraphs come from nameChapters().
+function buildPassages(paragraphs, { max, min, looksLikeTitle }) {
   const passages = [];
-  let heading = "";
-  let latest = "";
   let current = [];
   let size = 0;
   let onlyTitles = true;
@@ -68,39 +66,36 @@ function buildPassages(paragraphs, { max, min, sectionOf, labelOf }) {
     if (!current.length) return;
     const text = current.map((piece) => piece.text).join("\n\n");
     const { startLine } = current[0];
-    const { endLine } = current[current.length - 1];
+    // Titles that follow each other open the same passage. The last one names it.
+    const { endLine, chapter } = current[current.length - 1];
     const last = passages[passages.length - 1];
     // A scrap is read better together with what comes before it.
     if (
       text.length < min &&
-      last?.heading === heading &&
+      last?.heading === chapter &&
       last.text.length + text.length + 2 <= max
     ) {
       last.text += `\n\n${text}`;
       last.endLine = endLine;
     } else {
-      passages.push({ heading, text, startLine, endLine });
+      passages.push({ heading: chapter, text, startLine, endLine });
     }
     current = [];
     size = 0;
     onlyTitles = true;
-    heading = latest;
   };
 
   for (const paragraph of paragraphs) {
-    const section = sectionOf(paragraph);
-    const label = section || labelOf(paragraph);
-    if (label) {
-      if (!onlyTitles && (section || size >= max / 2)) flush();
-      latest = label;
-      if (onlyTitles) heading = label;
+    const mayBeTitle = paragraph.isTitle || looksLikeTitle(paragraph);
+    if (!onlyTitles && (paragraph.begins || (mayBeTitle && size >= max / 2))) {
+      flush();
     }
     for (const text of splitLong(paragraph.text, max)) {
       if (current.length && size + text.length + 2 > max) flush();
       current.push({ ...paragraph, text });
       size += text.length + (current.length > 1 ? 2 : 0);
     }
-    if (!label) onlyTitles = false;
+    if (!mayBeTitle) onlyTitles = false;
   }
   flush();
   return passages;

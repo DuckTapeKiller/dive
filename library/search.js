@@ -6,9 +6,9 @@ const {
 } = require("./store");
 
 function readQueryFromArgs() {
-  return process.argv
-    .slice(2)
-    .filter((arg) => !arg.startsWith("--"))
+  const args = process.argv.slice(2);
+  return args
+    .filter((arg, i) => !arg.startsWith("--") && args[i - 1] !== "--limit")
     .join(" ");
 }
 

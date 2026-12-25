@@ -1,4 +1,5 @@
 const test = require("node:test");
+const { TextDecoder } = require("util");
 const assert = require("node:assert");
 const fs = require("fs");
 const { JSDOM, VirtualConsole } = require("jsdom");
@@ -2178,5 +2179,70 @@ test("LanguageTool underlines a flagged word and applies the picked suggestion",
   await waitFor(() => input.nextElementSibling.querySelector(".lt-mark"), 3000);
   input.value = "";
   assert.equal(input.nextElementSibling.querySelector(".lt-mark"), null);
+  assert.deepStrictEqual(errors, []);
+});
+
+test("an answer that comes too late does not end the chat", async () => {
+  let status;
+  const stream = [
+    { type: "session_start", sessionId: "turn" },
+    {
+      type: "needs_ui",
+      sessionId: "turn",
+      request: { id: "ask-1", method: "confirm", title: "Run it?" },
+    },
+    { type: "done", response: "Pi went on." },
+  ]
+    .map((event) => `${JSON.stringify(event)}\n`)
+    .join("");
+  const stub = createFetchStub();
+  const { dom, errors } = createDom(async (url) => {
+    if (String(url).endsWith("/api/pi/stream")) return new Response(stream);
+    if (String(url).endsWith("/api/pi/respond"))
+      return jsonResponse({ error: "the reason" }, status);
+    return stub(url);
+  });
+  const { window } = dom;
+  window.TextDecoder = TextDecoder;
+  await waitFor(
+    () =>
+      window.document.getElementById("app-version-label").textContent ===
+      "1.0.5",
+  );
+
+  const answerWith = async (code) => {
+    status = code;
+    const notices = [];
+    const turn = window.runPiRpcConversation(
+      "hello",
+      new window.AbortController().signal,
+      "manual",
+      [],
+      "late",
+      "Late",
+      null,
+      (event) => event.type === "pi_notice" && notices.push(event.message),
+    );
+    const allow = () =>
+      [...window.document.querySelectorAll("#piPermissionOptions button")].find(
+        ({ textContent }) => textContent === "ALLOW",
+      );
+    await waitFor(
+      () =>
+        window.document.getElementById("piPermissionModal").style.display ===
+          "flex" && allow(),
+    );
+    allow().click();
+    return { response: await turn, notices };
+  };
+
+  for (const code of [409, 404]) {
+    const { response, notices } = await answerWith(code);
+    assert.strictEqual(response, "Pi went on.");
+    assert.strictEqual(notices.length, 1);
+    assert.match(notices[0], /too late/);
+  }
+  assert.strictEqual((await answerWith(200)).notices.length, 0);
+  await assert.rejects(answerWith(500), /the reason/);
   assert.deepStrictEqual(errors, []);
 });

@@ -687,3 +687,41 @@ test("the library search asks the model of every mode, and Stop works there too"
     );
   }
 });
+
+test("a message too short to tell its language reaches the model", async () => {
+  // Nothing is added about the language of the answer then, and the whole
+  // conversation used to go missing with it.
+  script = { kind: "text", chunks: ["Hello again."] };
+  seen = [];
+  const history = [
+    { role: "user", content: "hello" },
+    { role: "assistant", content: "Hello." },
+  ];
+  await readEvents(
+    await post("/api/chat/stream", {
+      message: "hi",
+      history,
+      model: "fake-model",
+      saveConv: "short-message",
+      convTitle: "Short",
+    }),
+  );
+  const { messages } = seen.find(({ url }) => url === "/api/chat").body;
+  assert.deepStrictEqual(
+    messages.filter(({ role }) => role !== "system"),
+    [...history, { role: "user", content: "hi" }],
+  );
+});
+
+test("/api/chat says what went wrong", { timeout: 10_000 }, async () => {
+  script = { kind: "malformed" };
+  const res = await post("/api/chat", {
+    message: "hi",
+    history: [],
+    model: "fake-model",
+    saveConv: "failed-chat",
+    convTitle: "Failed",
+  });
+  assert.strictEqual(res.status, 500);
+  assert.match((await res.json()).error, /Ollama parse error/);
+});

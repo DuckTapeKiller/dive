@@ -324,18 +324,17 @@ function isBoilerplateText(text) {
   );
 }
 
-function cleanEpubText(text, metadata = {}) {
+// Leaves out what is not the book's text. A chapter that would begin with a
+// block that is left out begins with the next one.
+function cleanBlocks(blocks, metadata = {}) {
   const title = normalizeMetadataComparable(metadata.title || "");
   const author = normalizeMetadataComparable(metadata.author || "");
-  const paragraphs = String(text || "")
-    .split(/\n{2,}/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean);
   const cleaned = [];
-  for (let index = 0; index < paragraphs.length; index += 1) {
-    const paragraph = paragraphs[index];
-    const comparable = normalizeMetadataComparable(paragraph);
-    if (isBoilerplateText(paragraph)) continue;
+  let chapter;
+  blocks.forEach((block, index) => {
+    chapter = block.chapter ?? chapter;
+    const comparable = normalizeMetadataComparable(block.text);
+    if (isBoilerplateText(block.text)) return;
     if (
       index < 80 &&
       comparable &&
@@ -344,18 +343,34 @@ function cleanEpubText(text, metadata = {}) {
         (author &&
           new RegExp(`^${escapeRegExp(author)},?\\s+\\d{4}$`).test(comparable)))
     ) {
-      continue;
+      return;
     }
-    cleaned.push(paragraph);
-  }
-  return cleaned.join("\n\n");
+    cleaned.push({ text: block.text, chapter });
+    chapter = undefined;
+  });
+  return cleaned;
+}
+
+function joinBlocks(blocks) {
+  return blocks.map((block) => block.text).join("\n\n");
+}
+
+function cleanEpubText(text, metadata = {}) {
+  const blocks = String(text || "")
+    .split(/\n{2,}/)
+    .map((paragraph) => ({ text: paragraph.trim() }))
+    .filter((block) => block.text);
+  return joinBlocks(cleanBlocks(blocks, metadata));
 }
 
 function escapeRegExp(text) {
   return String(text || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function extractHtmlTextWithMode(html, xmlMode) {
+// The text of a file as blocks, each with the title of the chapter that begins
+// there, if one does. `titles` has the chapters that begin in this file, by the
+// id of the element they begin at ("" is the beginning of the file).
+function extractBlocksWithMode(html, titles, xmlMode) {
   const $ = cheerio.load(html, {
     decodeEntities: true,
     xmlMode,
@@ -365,9 +380,25 @@ function extractHtmlTextWithMode(html, xmlMode) {
   ).remove();
 
   const blocks = [];
-  $(BLOCK_SELECTOR).each((_, element) => {
+  let chapter = titles.get("");
+  let last = null;
+  const seen = new Set();
+  $(`${BLOCK_SELECTOR}, [id], [name]`).each((_, element) => {
     const tag = localName(element);
     const $element = $(element);
+    const id = [getAttr(element, ["id"]), getAttr(element, ["name"])].find(
+      (value) => value && titles.has(value) && !seen.has(value),
+    );
+    if (id) {
+      seen.add(id);
+      // A mark inside a paragraph is met after the paragraph itself.
+      if (last && $element.closest(last).length) {
+        blocks[blocks.length - 1].chapter = titles.get(id);
+      } else {
+        chapter = titles.get(id);
+      }
+    }
+    if (!$element.is(BLOCK_SELECTOR)) return;
     // Each element contributes only its OWN text. Containers like
     // <blockquote><p>..</p></blockquote> or <li><p>..</p></li> must not repeat
     // their nested blocks' text: every matching descendant is visited by this
@@ -383,30 +414,40 @@ function extractHtmlTextWithMode(html, xmlMode) {
       text = normalizeInlineText($element.text());
     }
     if (!text || isBoilerplateText(text)) return;
-    if (/^h[1-6]$/.test(tag)) {
-      blocks.push(`# ${text}`);
-    } else {
-      blocks.push(text);
-    }
+    blocks.push({ text: /^h[1-6]$/.test(tag) ? `# ${text}` : text, chapter });
+    chapter = undefined;
+    last = element;
   });
 
   if (!blocks.length) {
     const bodyText = normalizeInlineText($("body").text() || $.root().text());
-    if (bodyText && !isBoilerplateText(bodyText)) blocks.push(bodyText);
+    if (bodyText && !isBoilerplateText(bodyText)) {
+      blocks.push({ text: bodyText });
+    }
   }
-
-  return blocks.join("\n\n");
+  // The first place it names is not in the file: that is its beginning.
+  const [first] = titles.keys();
+  if (blocks.length && titles.size && !seen.has(first)) {
+    blocks[0].chapter ??= titles.get(first);
+  }
+  return { blocks, chapter };
 }
 
-function extractHtmlText(html) {
+const NO_TITLES = new Map();
+
+function extractBlocks(html, titles = NO_TITLES) {
   const source = String(html || "");
   // Parse as HTML first. If that yields nothing, retry in XML mode: many EPUBs
   // ship well-formed XHTML with self-closing tags like <title/> or <a id=".."/>,
   // which the HTML parser mishandles (a self-closing <title/> is treated as
   // rcdata and swallows the rest of the document), producing empty text.
-  const htmlText = extractHtmlTextWithMode(source, false);
-  if (htmlText) return htmlText;
-  return extractHtmlTextWithMode(source, true);
+  const found = extractBlocksWithMode(source, titles, false);
+  if (found.blocks.length) return found;
+  return extractBlocksWithMode(source, titles, true);
+}
+
+function extractHtmlText(html) {
+  return joinBlocks(extractBlocks(html).blocks);
 }
 
 // Section titles (normalized via foldText: accent-stripped, lowercased) that
@@ -506,82 +547,94 @@ function isReferenceDenseChunk(text) {
   return referenceEntryFraction(text) >= 0.7;
 }
 
-// Map spine-file path -> section title, using only whole-file navigation
-// entries (hrefs/srcs WITHOUT a #fragment). Fragment entries are sub-sections
-// and would mislabel a shared file, so they are ignored. Handles both the
-// EPUB3 nav document (<a href>) and the EPUB2 NCX (<navPoint>).
-function parseNavTitleMap(xml, docPath) {
-  const map = new Map();
-  if (!xml) return map;
-  let $;
-  try {
-    $ = loadXml(xml);
-  } catch (_error) {
-    return map;
-  }
+function navigationEntry(href, title, docPath) {
   const baseDir = path.posix.dirname(docPath || "");
-  for (const anchor of findByLocalName($, "a")) {
-    const href = getAttr(anchor, ["href"]);
-    if (!href || href.includes("#")) continue;
-    const target = resolveZipPath(baseDir === "." ? "" : baseDir, href);
-    const title = normalizeInlineText($(anchor).text());
-    if (target && title && !map.has(target)) map.set(target, title);
-  }
-  return map;
+  const id = String(href || "").split("#")[1] || "";
+  return {
+    path: resolveZipPath(baseDir === "." ? "" : baseDir, href),
+    id: decodeHref(id),
+    title: normalizeInlineText(title),
+  };
 }
 
-function parseNcxTitleMap(xml, docPath) {
-  const map = new Map();
-  if (!xml) return map;
-  let $;
-  try {
-    $ = loadXml(xml);
-  } catch (_error) {
-    return map;
-  }
-  const baseDir = path.posix.dirname(docPath || "");
-  for (const navPoint of findByLocalName($, "navpoint")) {
-    let src = "";
-    let title = "";
-    $(navPoint)
-      .find("*")
-      .each((_index, element) => {
-        const ln = localName(element);
-        if (!src && ln === "content") src = getAttr(element, ["src"]);
-        if (!title && ln === "text") {
-          title = normalizeInlineText($(element).text());
-        }
-      });
-    if (!src || src.includes("#")) continue;
-    const target = resolveZipPath(baseDir === "." ? "" : baseDir, src);
-    if (target && title && !map.has(target)) map.set(target, title);
-  }
-  return map;
+// The links of an EPUB 3 navigation document. Besides the table of contents it
+// may list landmarks ("Cover", "Start") and page numbers, which name no chapter.
+function parseNav(xml, docPath) {
+  const $ = loadXml(xml);
+  const contents = findByLocalName($, "nav").find((nav) =>
+    /\btoc\b/.test(`${getAttr(nav, ["epub:type"])} ${getAttr(nav, ["role"])}`),
+  );
+  return findByLocalName($, "a").map((anchor) => ({
+    ...navigationEntry(getAttr(anchor, ["href"]), $(anchor).text(), docPath),
+    isChapter: !contents || $(anchor).closest(contents).length > 0,
+  }));
 }
 
-async function buildBackMatterPaths(zipfile, entries, opf) {
-  let titleMap = new Map();
-  if (opf.navPath) {
+// The entries of an EPUB 2 table of contents. An entry holds its own title and
+// target before those of the entries inside it.
+function parseNcx(xml, docPath) {
+  const $ = loadXml(xml);
+  return findByLocalName($, "navpoint").map((navPoint) => {
+    const inside = $(navPoint).find("*").toArray();
+    const content = inside.find((element) => localName(element) === "content");
+    const label = inside.find((element) => localName(element) === "text");
+    return {
+      ...navigationEntry(getAttr(content, ["src"]), $(label).text(), docPath),
+      isChapter: true,
+    };
+  });
+}
+
+// What the citation of a passage says, so not the whole of a long title.
+const MAX_CHAPTER_CHARS = 120;
+
+function chapterTitle(title) {
+  if (isBoilerplateText(title)) return "";
+  if (title.length <= MAX_CHAPTER_CHARS) return title;
+  const cut = title.slice(0, MAX_CHAPTER_CHARS - 1);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 1))}…`;
+}
+
+// What the book's own table of contents says: the files that are back matter,
+// and the chapters that begin in every other file.
+async function readContents(zipfile, entries, opf) {
+  const read = async (docPath, parse) => {
+    if (!docPath) return [];
     try {
-      const navXml = await readEntryText(zipfile, entries, opf.navPath);
-      titleMap = parseNavTitleMap(navXml, opf.navPath);
+      const xml = await readEntryText(zipfile, entries, docPath);
+      return parse(xml, docPath).filter((entry) => entry.path && entry.title);
     } catch (_error) {
-      titleMap = new Map();
+      return [];
     }
+  };
+  const nav = await read(opf.navPath, parseNav);
+  const ncx = await read(opf.ncxPath, parseNcx);
+
+  // Only entries for a whole file: the others are sections of a shared one.
+  const wholeFiles = [nav, ncx]
+    .map((list) => list.filter((entry) => !entry.id))
+    .find((list) => list.length);
+  const names = new Map();
+  for (const entry of wholeFiles || []) {
+    if (!names.has(entry.path)) names.set(entry.path, entry.title);
   }
-  if (!titleMap.size && opf.ncxPath) {
-    try {
-      const ncxXml = await readEntryText(zipfile, entries, opf.ncxPath);
-      titleMap = parseNcxTitleMap(ncxXml, opf.ncxPath);
-    } catch (_error) {
-      titleMap = new Map();
-    }
+  const backMatter = new Set(
+    Array.from(names.keys()).filter((file) =>
+      isBackMatterTitle(names.get(file)),
+    ),
+  );
+
+  // A single entry divides nothing: it is "Start", or whatever came first.
+  const listed = [nav, ncx]
+    .map((list) => list.filter((entry) => entry.isChapter))
+    .find((list) => list.length > 1);
+  const chapters = new Map();
+  for (const entry of listed || []) {
+    if (!chapters.has(entry.path)) chapters.set(entry.path, new Map());
+    const titles = chapters.get(entry.path);
+    if (!titles.has(entry.id)) titles.set(entry.id, chapterTitle(entry.title));
   }
-  const paths = new Set();
-  for (const [filePath, title] of titleMap) {
-    if (isBackMatterTitle(title)) paths.add(filePath);
-  }
-  return paths;
+  return { backMatter, chapters };
 }
 
 async function extractEpub(filePath) {
@@ -596,41 +649,55 @@ async function extractEpub(filePath) {
     const opfPath = parseContainerXml(containerXml);
     const opfXml = await readEntryText(zipfile, entries, opfPath);
     const opf = parseOpf(opfXml, opfPath);
-    const backMatterPaths = await buildBackMatterPaths(zipfile, entries, opf);
-    const chapterTexts = [];
+    const contents = await readContents(zipfile, entries, opf);
+    const blocks = [];
     const warnings = [];
     const skippedSections = [];
+    let chapterCount = 0;
+    // The title of a page without text, such as a picture that opens a part,
+    // goes to the text that follows it.
+    let opening;
 
-    for (const chapter of opf.chapters) {
-      if (backMatterPaths.has(chapter.path)) {
-        skippedSections.push(chapter.path);
+    for (const file of opf.chapters) {
+      if (contents.backMatter.has(file.path)) {
+        skippedSections.push(file.path);
+        opening = "";
         continue;
       }
       try {
-        const chapterHtml = await readEntryText(zipfile, entries, chapter.path);
-        const chapterText = extractHtmlText(chapterHtml);
-        if (chapterText && isIndexLikeSection(chapterText)) {
-          skippedSections.push(chapter.path);
+        const html = await readEntryText(zipfile, entries, file.path);
+        const found = extractBlocks(html, contents.chapters.get(file.path));
+        const text = joinBlocks(found.blocks);
+        if (text && isIndexLikeSection(text)) {
+          skippedSections.push(file.path);
           continue;
         }
-        if (chapterText) chapterTexts.push(chapterText);
+        if (text) {
+          found.blocks[0].chapter ??= opening;
+          opening = undefined;
+          blocks.push(...found.blocks);
+          chapterCount += 1;
+        }
+        opening = found.chapter ?? opening;
       } catch (error) {
-        warnings.push(`${chapter.path}: ${error.message}`);
+        warnings.push(`${file.path}: ${error.message}`);
       }
     }
 
-    if (!chapterTexts.length) {
+    if (!chapterCount) {
       throw new Error("EPUB did not contain extractable spine text.");
     }
 
+    const cleaned = cleanBlocks(blocks, opf);
     return {
       title: opf.title,
       author: opf.author,
-      text: cleanEpubText(chapterTexts.join("\n\n"), {
-        title: opf.title,
-        author: opf.author,
-      }),
-      chapterCount: chapterTexts.length,
+      text: joinBlocks(cleaned),
+      // Where each chapter begins. A block is one line and an empty one.
+      chapters: cleaned.flatMap(({ chapter }, index) =>
+        chapter === undefined ? [] : [{ line: 2 * index + 1, title: chapter }],
+      ),
+      chapterCount,
       skippedSections,
       warnings,
     };

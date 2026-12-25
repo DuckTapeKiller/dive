@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const os = require("os");
+const { execFileSync } = require("child_process");
 const path = require("path");
 const {
   buildChunks,
@@ -34,7 +35,7 @@ test("buildChunks drops reference-dense back matter but keeps prose under a back
       (_v, i) => `term ${i}, ${i + 10}, ${i + 200}, ${i + 405}n`,
     ).join("\n\n");
   const indexDropped = [];
-  const indexChunks = buildChunks(indexBody, chunking, indexDropped);
+  const indexChunks = buildChunks({ text: indexBody }, chunking, indexDropped);
   assert.ok(indexDropped.length >= 1, "index page should be dropped");
   assert.strictEqual(
     indexChunks.some((c) => /term \d+, /.test(c.text)),
@@ -56,7 +57,11 @@ test("buildChunks drops reference-dense back matter but keeps prose under a back
     "En torno al cadáver cortaron un mechón fúnebre de su cabello, y todos en " +
     "derredor acudían, uno tras otro en torrente, para llorarle.";
   const proseDropped = [];
-  const proseChunks = buildChunks(proseUnderSumario, chunking, proseDropped);
+  const proseChunks = buildChunks(
+    { text: proseUnderSumario },
+    chunking,
+    proseDropped,
+  );
   assert.strictEqual(
     proseDropped.length,
     0,
@@ -1179,4 +1184,24 @@ test("library context asks for academic synthesis", () => {
   assert.match(context, /academic researcher/i);
   assert.match(context, /main accounts from variants/i);
   assert.match(context, /skinny one-line extraction/i);
+});
+
+test("the search command keeps the number of results out of the question", () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "dive-search-"));
+  try {
+    const output = execFileSync(
+      process.execPath,
+      [
+        path.join(__dirname, "../library/search.js"),
+        "what is",
+        "--limit",
+        "3",
+        "anger",
+      ],
+      { encoding: "utf8", env: { ...process.env, DIVE_DATA_DIR: dataDir } },
+    );
+    assert.strictEqual(JSON.parse(output).query, "what is anger");
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
 });

@@ -65,7 +65,8 @@ uses sqlite-vec when the extension is available.
 
 The word index is on unless `search.keywordEnabled` is `false`. Names and rare
 terms are found much better with it. Dive builds it in the background from the
-passages it already has.
+passages it already has, and corrects the chapter names that earlier versions
+gave them.
 
 ## Chat Integration
 

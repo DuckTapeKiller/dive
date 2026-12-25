@@ -18,6 +18,7 @@ const {
   questionLanguage,
 } = require("../routes/reply-language.js");
 const { keywordText, rarity, splitWords, stemWord } = require("./words");
+const { chapterOf, nameChapters } = require("./chapters");
 const { buildPassages } = require("./passages");
 const { LONG_MESSAGE, createRetrieval } = require("./retrieval");
 const CONFIG_FILE = path.join(DATA_DIR, "library-config.json");
@@ -956,13 +957,17 @@ function extensionLoadCommand(extensionPath) {
   return `.load ${quoteDotPath(extensionPath)}\n`;
 }
 
+// Something else may be writing at the same time, and whoever waits for it can be
+// unlucky several times in a row. SQLite lets a transaction wait only when that
+// begins with BEGIN IMMEDIATE: a plain BEGIN fails at once if opening the word
+// index has already read something.
 function runSqliteScript(dbPath, script, options = {}) {
   const sqlitePath = requireSqlitePath({
     requireLoadExtension: Boolean(options.loadExtensionPath),
   });
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const prefix =
-    ".bail on\n.timeout 5000\n" +
+    ".bail on\n.timeout 60000\n" +
     extensionLoadCommand(options.loadExtensionPath) +
     (options.json ? ".mode json\n" : "");
   return new Promise((resolve, reject) => {
@@ -1000,6 +1005,8 @@ function runSqliteScript(dbPath, script, options = {}) {
         );
       }
     });
+    // It stops reading at the first error, which "close" reports.
+    child.stdin.on("error", () => {});
     child.stdin.end(`${prefix}${script}\n`);
   });
 }
@@ -1119,6 +1126,12 @@ async function setUpDatabase(config) {
   );
   await ensureTableColumn(
     config.databasePath,
+    "library_files",
+    "chapter_rules",
+    "TEXT NOT NULL DEFAULT ''",
+  );
+  await ensureTableColumn(
+    config.databasePath,
     "library_chunks",
     "text_compressed",
     "BLOB",
@@ -1169,7 +1182,7 @@ async function migrateLegacyEmbeddingTable(dbPath) {
   await runSqliteScript(
     dbPath,
     `PRAGMA foreign_keys = OFF;
-BEGIN;
+BEGIN IMMEDIATE;
 CREATE TABLE IF NOT EXISTS library_embeddings_next (
   chunk_id INTEGER PRIMARY KEY REFERENCES library_chunks(id) ON DELETE CASCADE,
   model TEXT NOT NULL,
@@ -1212,6 +1225,7 @@ function wordIndexSql() {
 );`;
 }
 const WORD_INDEX_BATCH = 2000;
+const MERGE_PAGES = 1000;
 // How a word is written is read off this many passages from each part of the
 // library. SQLite joins at most 500 parts in one query.
 const SAMPLE_PARTS = 12;
@@ -1255,6 +1269,22 @@ async function countPassagesWithoutWords(config) {
   return Math.max(0, Number(rows[0]?.missing || 0));
 }
 
+// Joins the parts that the word index grew in, which makes it smaller and faster
+// to search. This is what "optimize" does, but in small steps, so that nobody
+// who wants to write has to wait for long. The minus takes in all the parts.
+async function joinWordIndexParts(config) {
+  let pages = -MERGE_PAGES;
+  let changes;
+  do {
+    changes = await runSqliteScript(
+      config.databasePath,
+      `INSERT INTO library_words(library_words, rank) VALUES ('merge', ${pages});
+SELECT total_changes();`,
+    );
+    pages = MERGE_PAGES;
+  } while (Number(changes) > 1);
+}
+
 // Adds every passage the word index lacks: all of them after an update that
 // changes the index or when keyword search is switched on, none otherwise.
 async function fillWordIndex(config, options = {}) {
@@ -1294,10 +1324,7 @@ LIMIT ${WORD_INDEX_BATCH};`,
     options.onProgress?.({ filled, total });
   }
   if (filled > total / 2 && filled > WORD_INDEX_BATCH) {
-    await runSqliteScript(
-      config.databasePath,
-      "INSERT INTO library_words(library_words) VALUES ('optimize');",
-    );
+    await joinWordIndexParts(config);
   }
   return filled;
 }
@@ -1306,24 +1333,28 @@ LIMIT ${WORD_INDEX_BATCH};`,
 // the same one.
 let wordIndexFill = null;
 
-const WORD_WORKER_FILE = path.join(__dirname, "word-worker.js");
+const WORKER_FILE = path.join(__dirname, "worker.js");
+const LONG_TASKS = { fillWordIndex, renameChapters };
 
-function fillWordIndexInThread(config, onProgress) {
+// A whole library takes minutes, so the server hands this to a thread of its own
+// and keeps answering. The single-file build has no worker file and does it
+// here.
+function runInThread(task, config, onProgress = () => {}) {
+  if (!fs.existsSync(WORKER_FILE)) {
+    return LONG_TASKS[task](config, { onProgress });
+  }
   return new Promise((resolve, reject) => {
-    const worker = new Worker(WORD_WORKER_FILE, { workerData: { config } });
+    const worker = new Worker(WORKER_FILE, { workerData: { task, config } });
     worker.on("message", onProgress);
     worker.on("error", reject);
     worker.on("exit", (code) =>
       code === 0
         ? resolve()
-        : reject(new Error(`the word index stopped with code ${code}`)),
+        : reject(new Error(`${task} stopped with code ${code}`)),
     );
   });
 }
 
-// Millions of passages take minutes, so a large fill runs in a thread of its
-// own and the server keeps answering. The single-file build has no worker file
-// and does it here.
 async function completeWordIndex(config) {
   if (config.search?.keywordEnabled !== true) return;
   if (wordIndexFill) {
@@ -1338,24 +1369,145 @@ async function completeWordIndex(config) {
   }
   const fill = { filled: 0, total: missing, finished: null };
   const onProgress = (progress) => Object.assign(fill, progress);
-  const work = fs.existsSync(WORD_WORKER_FILE)
-    ? fillWordIndexInThread(config, onProgress)
-    : fillWordIndex(config, { onProgress });
-  fill.finished = work.finally(() => {
-    wordIndexFill = null;
-  });
+  fill.finished = runInThread("fillWordIndex", config, onProgress).finally(
+    () => {
+      wordIndexFill = null;
+    },
+  );
   wordIndexFill = fill;
   await fill.finished;
 }
 
+// The rules in chapters.js that a book got its chapter names from.
+const CHAPTER_RULES = "contents-1";
+
+function booksNamedByOlderRules(config) {
+  return runSqliteJson(
+    config.databasePath,
+    `SELECT id, path FROM library_files
+WHERE chapter_rules <> ${sqlLiteral(CHAPTER_RULES)}
+ORDER BY id;`,
+  );
+}
+
+// The chapter names that the passages of a book would get now, as far as they
+// differ. None when the book no longer has the text the passages were cut from.
+async function newChapterNames(config, file) {
+  const paragraphs = namedParagraphs(await readLibraryDocument(file));
+  const indexAt = new Map(
+    paragraphs.map(({ startLine }, index) => [startLine, index]),
+  );
+  const rows = await runSqliteJson(
+    config.databasePath,
+    `SELECT
+  c.id AS id,
+  c.heading AS heading,
+  c.start_line AS startLine,
+  c.end_line AS endLine,
+  c.text AS text,
+  hex(c.text_compressed) AS textCompressedHex,
+  c.text_encoding AS textEncoding
+FROM library_chunks c
+WHERE c.file_id = ${sqlInteger(file.id)};`,
+  );
+  const renamed = [];
+  for (const row of rows) {
+    const text = decompressChunkText(row);
+    const from = indexAt.get(row.startLine);
+    const opening = text.split("\n", 1)[0].slice(0, 80).trim();
+    if (!paragraphs[from]?.text.includes(opening)) return [];
+    let to = from;
+    while (paragraphs[to + 1]?.startLine <= row.endLine) to += 1;
+    const heading = chapterOf(paragraphs.slice(from, to + 1));
+    if (heading === row.heading) continue;
+    renamed.push({ id: row.id, heading, words: keywordText(heading, text) });
+  }
+  return renamed;
+}
+
+// Gives the books that an earlier version indexed the chapter names they would
+// get now. Their passages and vectors stay as they are.
+async function renameChapters(config, options = {}) {
+  const files = await booksNamedByOlderRules(config);
+  let renamed = 0;
+  for (const [index, file] of files.entries()) {
+    assertNotCancelled(options);
+    // The disk with the books may not be connected. There is a next time.
+    if (!fs.existsSync(file.path)) continue;
+    try {
+      const rows = await newChapterNames(config, file);
+      await runSqliteScript(config.databasePath, renameSql(config, file, rows));
+      renamed += rows.length;
+    } catch (error) {
+      console.warn(
+        `[library] "${path.basename(file.path)}" keeps its chapter names for now: ${error.message}`,
+      );
+    }
+    options.onProgress?.({ done: index + 1, total: files.length });
+  }
+  if (renamed > WORD_INDEX_BATCH && config.search?.keywordEnabled === true) {
+    await joinWordIndexParts(config);
+  }
+  return renamed;
+}
+
+function renameSql(config, file, rows) {
+  const values = rows
+    .map(
+      (row) =>
+        `(${sqlInteger(row.id)}, ${sqlLiteral(row.heading)}, ${sqlLiteral(row.words)})`,
+    )
+    .join(",\n");
+  // Not a book that was indexed again in the meantime: its passages are others.
+  const isOlder = `EXISTS (
+  SELECT 1 FROM library_files
+  WHERE id = ${sqlInteger(file.id)}
+    AND path = ${sqlLiteral(file.path)}
+    AND chapter_rules <> ${sqlLiteral(CHAPTER_RULES)}
+)`;
+  const rename = `CREATE TEMP TABLE renamed(
+  id INTEGER PRIMARY KEY, heading TEXT, words TEXT
+);
+INSERT INTO renamed
+SELECT column1, column2, column3 FROM (VALUES ${values})
+WHERE ${isOlder};
+UPDATE library_chunks
+SET heading = (SELECT r.heading FROM renamed r WHERE r.id = library_chunks.id)
+WHERE id IN (SELECT id FROM renamed);
+${
+  config.search?.keywordEnabled === true
+    ? "INSERT OR REPLACE INTO library_words(rowid, words) SELECT id, words FROM renamed;"
+    : ""
+}`;
+  return `BEGIN IMMEDIATE;
+${rows.length ? rename : ""}
+UPDATE library_files SET chapter_rules = ${sqlLiteral(CHAPTER_RULES)}
+WHERE id = ${sqlInteger(file.id)} AND path = ${sqlLiteral(file.path)};
+COMMIT;`;
+}
+
+let chapterNaming = null;
+
+async function completeChapterNames(config) {
+  if (chapterNaming) return chapterNaming;
+  const books = await booksNamedByOlderRules(config);
+  if (!books.length) return undefined;
+  chapterNaming = runInThread("renameChapters", config).finally(() => {
+    chapterNaming = null;
+  });
+  return chapterNaming;
+}
+
 // Brings the database of an earlier version up to what the search uses: the
-// language of every book and the word index. Nothing to do on later starts.
+// language of every book, the word index and the names of the chapters. Nothing
+// to do on later starts.
 async function prepareLibrary() {
   const config = loadLibraryConfig();
   if (!findSqlitePath() || !fs.existsSync(config.databasePath)) return;
   await initDatabase(config);
   await learnBookLanguages(config);
   await completeWordIndex(config);
+  await completeChapterNames(config);
 }
 
 const LANGUAGE_SAMPLES = [0.25, 0.5, 0.75];
@@ -1414,7 +1566,7 @@ LEFT JOIN library_chunks c ON c.file_id = f.id AND c.chunk_index IN (
     );
     await runSqliteScript(
       config.databasePath,
-      `BEGIN;\n${updates.join("\n")}\nCOMMIT;`,
+      `BEGIN IMMEDIATE;\n${updates.join("\n")}\nCOMMIT;`,
     );
   }
 }
@@ -1653,26 +1805,20 @@ function paragraphsWithLineNumbers(text) {
   return paragraphs;
 }
 
-// The title of the section a paragraph opens: "# Title" in the text.
-function sectionTitle(paragraph) {
-  const heading = paragraph.text.trim().match(/^#{1,6}\s+(.{1,120})$/);
-  return heading ? heading[1].trim() : "";
-}
-
-// A line that looks like a title without being marked as one.
-function titleLikeLine(paragraph) {
+// A good place to start a passage, but no name for a chapter: see chapters.js.
+function looksLikeTitle(paragraph) {
   const text = paragraph.text.trim();
-  const chapterHeading = text.match(
-    /^(chapter|part|book|section)\s+[\wivxlcdm.-]+(?:\s*[:.-]\s*.+)?$/i,
-  );
-  if (chapterHeading && text.length <= 120) return text;
-  if (
+  return (
     /^[\p{Lu}\p{N} ,.'’"“”«»:;¡!¿?–—-]{4,90}$/u.test(text) &&
     /\p{Lu}/u.test(text)
-  ) {
-    return text;
-  }
-  return "";
+  );
+}
+
+function namedParagraphs(document) {
+  return nameChapters(
+    paragraphsWithLineNumbers(document.text),
+    document.chapters,
+  );
 }
 
 const CHARS_PER_TOKEN = 4;
@@ -1681,12 +1827,11 @@ function estimateTokens(text) {
   return Math.ceil(String(text || "").length / CHARS_PER_TOKEN);
 }
 
-function buildChunks(text, chunking, droppedSink) {
-  const passages = buildPassages(paragraphsWithLineNumbers(text), {
+function buildChunks(document, chunking, droppedSink) {
+  const passages = buildPassages(namedParagraphs(document), {
     max: chunking.targetChars,
     min: Math.min(chunking.minChars, chunking.targetChars / 4),
-    sectionOf: sectionTitle,
-    labelOf: titleLikeLine,
+    looksLikeTitle,
   });
   // Index, bibliography and case-list pages are dropped, but ONLY on a content
   // signal: the passage itself must be dominated by page-reference entries. A
@@ -1869,6 +2014,7 @@ async function readLibraryDocument(file) {
       title: epub.title || fallback.title || fileTitle(file.path),
       author: epub.author || fallback.author || "",
       text: epub.text,
+      chapters: epub.chapters,
       warnings: [
         ...(epub.warnings || []),
         ...(fallback.warning ? [fallback.warning] : []),
@@ -1948,7 +2094,7 @@ WHERE f.path = ${sqlLiteral(file.path)}
   await runSqliteScript(
     config.databasePath,
     `PRAGMA foreign_keys = ON;
-BEGIN;
+BEGIN IMMEDIATE;
 ${
   vectorConfigured
     ? `DELETE FROM library_chunks_vec
@@ -1983,6 +2129,7 @@ INSERT INTO library_files(
   sha256,
   index_signature,
   language,
+  chapter_rules,
   indexed_at,
   chunk_count
 ) VALUES (
@@ -1996,6 +2143,7 @@ INSERT INTO library_files(
   ${sqlLiteral(fileHash)},
   ${sqlLiteral(indexSignature)},
   ${sqlLiteral(bookLanguage(sampleForLanguage(chunks).map((chunk) => chunk.text)))},
+  ${sqlLiteral(CHAPTER_RULES)},
   CURRENT_TIMESTAMP,
   ${sqlInteger(chunks.length)}
 );
@@ -2366,11 +2514,15 @@ INSERT OR REPLACE INTO library_chunks_vec(chunk_id, embedding)
 VALUES (${sqlInteger(chunkId)}, ${vectorSqlExpression(config, vectorJson)});`;
     })
     .join("\n");
-  await runSqliteScript(config.databasePath, `BEGIN;\n${insertSql}\nCOMMIT;`, {
-    loadExtensionPath: vectorTableReady
-      ? config.embedding.sqliteVecExtensionPath
-      : "",
-  });
+  await runSqliteScript(
+    config.databasePath,
+    `BEGIN IMMEDIATE;\n${insertSql}\nCOMMIT;`,
+    {
+      loadExtensionPath: vectorTableReady
+        ? config.embedding.sqliteVecExtensionPath
+        : "",
+    },
+  );
   return vectors.length;
 }
 
@@ -2633,7 +2785,7 @@ DELETE FROM library_files WHERE path = ${sqlLiteral(filePath)};`,
     .join("\n");
   await runSqliteScript(
     config.databasePath,
-    `PRAGMA foreign_keys = ON;\nBEGIN;\n${deleteSql}\nCOMMIT;`,
+    `PRAGMA foreign_keys = ON;\nBEGIN IMMEDIATE;\n${deleteSql}\nCOMMIT;`,
     {
       loadExtensionPath: vectorConfigured
         ? config.embedding.sqliteVecExtensionPath
@@ -2831,7 +2983,7 @@ async function estimateLibraryIndex(options = {}) {
   for (const file of sampleFiles) {
     try {
       const document = await readLibraryDocument(file);
-      const chunks = buildChunks(document.text, chunkingFor(config));
+      const chunks = buildChunks(document, chunkingFor(config));
       const storage = summarizeChunkStorage(chunks);
       sample.files += 1;
       sample.chunks += chunks.length;
@@ -3168,7 +3320,7 @@ async function runIndexLibrary(config, options) {
         continue;
       }
       const document = await readLibraryDocument(file);
-      const chunks = buildChunks(document.text, chunkingFor(config));
+      const chunks = buildChunks(document, chunkingFor(config));
       const storageStats = await upsertFileChunks(
         config,
         file,
@@ -5978,6 +6130,7 @@ module.exports = {
   searchLibrary,
   searchLibraryFiles,
   fillWordIndex,
+  renameChapters,
   retrieveFromLibrary,
   splitQueryForRetrieval,
   detectLanguageHint,

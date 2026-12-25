@@ -2451,7 +2451,7 @@ function createPiDomain(deps) {
     }
     const pending = session.pendingDialog;
     if (!pending || pending.id !== uiResponse.id) {
-      throw new Error("uiResponse.id does not match current pending request");
+      throw createHttpError(409, "Pi is no longer waiting for this answer.");
     }
 
     const method = pending.method;
@@ -3256,7 +3256,8 @@ function createPiDomain(deps) {
           ...(libraryError ? { libraryError } : {}),
         });
       } catch (e) {
-        if (req.destroyed) {
+        // Not req.destroyed, which is true once the request has been read.
+        if (res.destroyed) {
           console.log(
             "Request was destroyed (aborted). Skipping error response.",
           );
@@ -3320,7 +3321,8 @@ function createPiDomain(deps) {
         const result = await waitForPiSessionStep(session);
         send(200, result);
       } catch (e) {
-        if (req.destroyed) {
+        // Not req.destroyed, which is true once the request has been read.
+        if (res.destroyed) {
           console.log(
             "Request was destroyed (aborted). Skipping error response.",
           );

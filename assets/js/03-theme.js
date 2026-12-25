@@ -3186,6 +3186,24 @@ function askPiPermission(request, signal) {
   });
 }
 
+// Sends what the user answered to a permission prompt. An answer that comes too
+// late is refused: whoever asked has gone on without it, and what was done or
+// asked next is already in the stream. That is no reason to end the chat.
+async function sendPermissionAnswer(url, answer, signal, onEvent) {
+  try {
+    await postJson(url, answer, "Permission answer", signal);
+  } catch (error) {
+    if (error.status !== 404 && error.status !== 409) throw error;
+    if (typeof onEvent === "function") {
+      onEvent({
+        type: "pi_notice",
+        noticeType: "error",
+        message: "Your answer came too late and was not used.",
+      });
+    }
+  }
+}
+
 async function runPiRpcConversation(
   message,
   signal,
@@ -3351,15 +3369,11 @@ async function runPiRpcConversation(
           method: evt.request?.method || "unknown",
           title: evt.request?.title || "",
         });
-        await postJson(
+        await sendPermissionAnswer(
           "/api/pi/respond",
-          {
-            sessionId: activeSessionId,
-            uiResponse,
-            streaming: true,
-          },
-          "Respond to Pi permission request",
+          { sessionId: activeSessionId, uiResponse, streaming: true },
           signal,
+          onEvent,
         );
         continue;
       }
@@ -3511,15 +3525,11 @@ async function runOllamaStreamConversation(
         if (!activeSessionId)
           throw new Error("Missing sessionId for Ollama permission response.");
         const uiResponse = await askPiPermission(evt.request, signal);
-        await postJson(
+        await sendPermissionAnswer(
           "/api/ollama/tool-respond",
-          {
-            sessionId: activeSessionId,
-            uiResponse,
-            streaming: true,
-          },
-          "Respond to Ollama permission request",
+          { sessionId: activeSessionId, uiResponse, streaming: true },
           signal,
+          onEvent,
         );
         continue;
       }
@@ -3649,15 +3659,11 @@ async function runCloudStreamConversation(
         if (!activeSessionId)
           throw new Error("Missing sessionId for Cloud permission response.");
         const uiResponse = await askPiPermission(evt.request, signal);
-        await postJson(
+        await sendPermissionAnswer(
           "/api/ollama/tool-respond",
-          {
-            sessionId: activeSessionId,
-            uiResponse,
-            streaming: true,
-          },
-          "Respond to Cloud permission request",
+          { sessionId: activeSessionId, uiResponse, streaming: true },
           signal,
+          onEvent,
         );
         continue;
       }
@@ -3800,11 +3806,11 @@ async function runLocalModeConversation(
             `Missing sessionId for ${modeId} permission response.`,
           );
         const uiResponse = await askPiPermission(evt.request, signal);
-        await postJson(
+        await sendPermissionAnswer(
           "/api/ollama/tool-respond",
           { sessionId: activeSessionId, uiResponse, streaming: true },
-          `Respond to ${modeId} permission request`,
           signal,
+          onEvent,
         );
         continue;
       }

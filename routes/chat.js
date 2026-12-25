@@ -3124,8 +3124,7 @@ module.exports = function createChatDomain(deps) {
             messages,
             attachmentImages,
           );
-          messages.length = 0;
-          messages.push(...withNotice);
+          messages.splice(0, messages.length, ...withNotice);
         }
 
         if (isSkillSlashCommand(slashCommand)) {
@@ -3233,8 +3232,8 @@ module.exports = function createChatDomain(deps) {
               : messages,
             askedLanguage,
           );
-          messages.length = 0;
-          messages.push(...named);
+          // `named` may be `messages` itself, so it is not emptied first.
+          messages.splice(0, messages.length, ...named);
         }
         // An answer still in another language is rewritten once before it is
         // saved and the turn is closed.
@@ -3731,7 +3730,8 @@ module.exports = function createChatDomain(deps) {
         );
         send(200, { response });
       } catch (e) {
-        if (req.destroyed) {
+        // Not req.destroyed, which is true once the request has been read.
+        if (res.destroyed) {
           console.log(
             "Request was destroyed (aborted). Skipping error response.",
           );
