@@ -2119,6 +2119,23 @@
                 (text-embedding-nomic-embed-text-v1.5) you can use directly.
               </div>
             </div>
+            <div class="setting-row">
+              <label style="font-size: calc(10px * var(--font-scale, 1))"
+                >RERANKER MODEL (OPTIONAL)</label
+              >
+              <input
+                id="databaseRerankerModelInput"
+                type="text"
+                placeholder="Empty: no reranker"
+              />
+              <div class="setting-help">
+                Reads your question together with the 20 best passages and puts
+                those that answer it first, which takes a few seconds more. The
+                embedding server must have it under this name and offer
+                /v1/rerank, as llama.cpp does for models started with
+                --reranking.
+              </div>
+            </div>
             <div class="setting-row-inline">
               <div class="setting-row" style="flex: 1">
                 <label style="font-size: calc(10px * var(--font-scale, 1))"

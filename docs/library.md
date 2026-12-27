@@ -5,9 +5,11 @@ stays on your machine: the index is a local SQLite database, and the embedding
 backend is whichever local or cloud model you have configured.
 
 Implemented in [`library/`](../library) — `store.js` (database and index),
-`retrieval.js` (the search), `words.js` (how words are compared), `passages.js`
-(how text is cut), `indexer.js` (the crawl), `epub.js` (EPUB extraction),
-`search.js` (CLI).
+`retrieval.js` (the search), `place.js` (questions about the end, the beginning
+or a chapter of a book), `words.js` (how words are compared), `passages.js` (how
+text is cut), `chapters.js` (how the chapters are called), `missing.js` (text
+that earlier versions cut off), `indexer.js` (the crawl), `epub.js` (EPUB
+extraction), `search.js` (CLI).
 
 ## What gets indexed
 
@@ -62,6 +64,16 @@ corrects those of the books it already has in the background: once, in about a
 quarter of a second for each book. A book whose file is not there keeps its
 names until a later start.
 
+Up to Dive 5.0.16 a passage ended at its greatest length, and what came after it
+in the same paragraph was lost: next to nothing in most books, a third or more
+of those with paragraphs of several pages. Dive looks for that text in the
+background too, once for each book, and adds it as passages of its own. The other
+passages and their vectors stay as they are. In a library of 6,000 books this
+takes two to three hours, during which Dive can be used: it waits while somebody
+is asking a question and for two minutes after it. When Dive is closed it goes on
+at the next start, and when the embedding model does not answer it tries again
+every ten minutes. Settings → Database shows how far it is ("completing books").
+
 Chunking parameters are configurable, and old saved configs carrying superseded
 defaults are migrated rather than honoured — see `normalizeChatIntegration` in
 `store.js`.
@@ -99,8 +111,16 @@ these steps:
    prose.
 5. **Second reading.** The best 40 are read again in short stretches. The stored
    vector of a long passage only covers its beginning and its end.
-6. **Selection.** Repeated text is dropped, and a book that already has passages
+6. **Reranker.** Optional: see below.
+7. **Selection.** Repeated text is dropped, and a book that already has passages
    gives way to another one that is almost as good.
+8. **Place.** "How does _The Road_ end?" has neither the words nor the meaning of
+   its last pages. When a question may name a book, the model is asked, while the
+   search runs, whether it is about the end of that book, its beginning or one of
+   its chapters. If so, pages from there take up to two thirds of the list. A
+   book often ends in something else than its story, such as notes or a page about
+   the author, so these are the last pages of each of its last parts. The model
+   that answers is told so, and gets them next to the question.
 
 What the question puts between quotation marks is also looked for word for word,
 in each language as its version of the question has it: "God is dead" and «Dios
@@ -129,6 +149,35 @@ checked on others.
 While the embedding server does not answer, the same steps are done by words
 only. A library without semantic vectors is searched in a simpler way, and that
 is what the search sliders in the settings are for.
+
+## A reranker
+
+The search compares the vector of the question with those of the passages. A
+reranker is a second, small model that reads the question and a passage
+together, and so tells better which passage answers it. It is too slow for a
+whole library, but not for the best 20 passages. On several hundred questions in
+English and Spanish it brought the right passage into the first five for 5 more
+of every 100, and into the first fifteen for 2 or 3 more. It takes 1 to 4 seconds
+on an Apple M4, and about 1 GB of memory.
+
+Dive uses one when its name is in Settings → Database → Reranker model. It has to
+be on the embedding server, under that name, at `/v1/rerank`. A preset for the
+router of llama.cpp, with
+[bge-reranker-v2-m3](https://huggingface.co/gpustack/bge-reranker-v2-m3-GGUF),
+which knows both languages:
+
+```ini
+[bge-reranker-v2-m3]
+model = /path/to/bge-reranker-v2-m3-Q8_0.gguf
+reranking = true
+ctx-size = 8192
+batch-size = 2048
+ubatch-size = 2048
+```
+
+Start that router with `--models-max 2`, or the two models take turns in memory.
+When the reranker does not answer, the search goes on without it and the status
+in the settings says so.
 
 ## Using it in chat
 

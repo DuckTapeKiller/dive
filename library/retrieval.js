@@ -11,7 +11,10 @@
 //  4. Every candidate is scored on the same few signals.
 //  5. The best are read again in short stretches. The stored vector of a long
 //     passage only covers its beginning and its end.
-//  6. Repeated text is dropped and one book is kept from crowding out others.
+//  6. With a reranker, the best of these are read by it as well.
+//  7. Repeated text is dropped and one book is kept from crowding out others.
+//  8. When the question is about the end of a book, its beginning or one of its
+//     chapters, pages from there come first.
 //
 // Nothing here knows about particular words, authors or books. What a word is
 // worth comes from how rare it is in the library and how close it is to the
@@ -32,6 +35,16 @@ const {
   surnames,
 } = require("./words");
 const { splitStretches } = require("./passages");
+const {
+  pagesAcross,
+  pagesAt,
+  pagesOfPart,
+  partNames,
+  partPrompt,
+  partsOf,
+  placeIn,
+  placePrompt,
+} = require("./place");
 
 const LANGUAGE_CODES = {
   English: "en",
@@ -70,9 +83,14 @@ const MAX_CANDIDATES = 300;
 // Rank whose closeness to the question stands for "nothing special".
 const LEVEL_RANK = 200;
 const RANK_CONSTANT = 60;
+// How much of the list the pages from the place that is asked about take up.
+const PLACE_SHARE = 2 / 3;
 
 const SECOND_READING = 40;
 const STRETCH_CHARS = 700;
+// How many of the best a reranker reads, and what its marks count.
+const MARKED = 20;
+const MARK_WEIGHT = 0.5;
 const EMBED_BATCH = 32;
 const REMEMBERED_TEXTS = 2000;
 
@@ -175,6 +193,10 @@ function largest(values, fallback = 0) {
   return best;
 }
 
+function average(values) {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
 function parseVersions(reply, codes) {
   const text = String(reply || "");
   const found = {};
@@ -251,7 +273,7 @@ async function withTimeout(work, milliseconds, stopped) {
   let timer = null;
   try {
     return await Promise.race([
-      work(controller.signal),
+      // Before the work, which may be stopped while it starts.
       new Promise((_resolve, reject) => {
         const stop = (reason) => {
           reject(reason);
@@ -263,6 +285,7 @@ async function withTimeout(work, milliseconds, stopped) {
         );
         stopped?.addEventListener("abort", () => stop(stopped.reason));
       }),
+      (async () => work(controller.signal))(),
     ]);
   } finally {
     clearTimeout(timer);
@@ -716,6 +739,17 @@ function givesTitle(text, title) {
   });
 }
 
+// How many words a title has if a text says all of it, small words included,
+// and 0 if it does not.
+function wordsOfTitle(text, title) {
+  const wanted = splitWords(title);
+  const said = splitWords(text);
+  const isSaid = said.some((_word, i) =>
+    wanted.every((word, k) => word === said[i + k]),
+  );
+  return isSaid ? wanted.length : 0;
+}
+
 // The books by and about the authors a question names, and the works it names.
 // An author given together with a book says which book it is, so the author's
 // other books are not named then.
@@ -1013,6 +1047,8 @@ function saysPhrases(words, phrases) {
 //                                         null without a word index
 //   detectLanguage(text)                  the name of a language, or null
 //   embed(config, texts, purpose)         one vector per text
+//   mark(config, question, texts)         how well each text answers it, by the
+//                                         reranker, on a scale of its own
 //   matchWords(config, groups)            the best passages by words
 //   nearest(config, vector, k, fileIds)   the closest passages
 //   passages(config, ids, withVectors)    texts with their stored vectors
@@ -1752,9 +1788,92 @@ function createRetrieval(db) {
     return candidates.sort(byScore);
   }
 
+  // A reranker reads the question and a passage together, which tells better than
+  // their vectors whether one answers the other. It is slow, so it gets the best
+  // ones only, and the others count as the worst of these.
+  async function readWithReranker(config, versions, candidates) {
+    const best = candidates.slice(0, MARKED);
+    const marks = new Map();
+    for (const [i, question] of Object.values(versions).entries()) {
+      const mine = best.filter((candidate) => candidate.own === i);
+      if (!mine.length) continue;
+      const texts = mine.map((candidate) => candidate.passage.text);
+      const given = await db.mark(config, question, texts);
+      mine.forEach((candidate, n) => marks.set(candidate, given[n]));
+    }
+    const all = Array.from(marks.values());
+    const mean = average(all);
+    const spread =
+      Math.sqrt(average(all.map((mark) => (mark - mean) ** 2))) || 1;
+    for (const candidate of candidates) {
+      const mark = marks.get(candidate) ?? Math.min(...all);
+      candidate.signals.mark = (mark - mean) / spread;
+      candidate.score += MARK_WEIGHT * candidate.signals.mark;
+    }
+    return candidates.sort(byScore);
+  }
+
+  // The book the question may be about: the only one it is asked of, or the one
+  // whose title it gives. Words that may be no title, such as "aura", come after
+  // the others. Then the reader's own words count: "la metamorfosis" is "La
+  // metamorfosis" before "Metamorfosis". Of several with one title, the one in
+  // the reader's language.
+  function bookAskedAbout(
+    { titles, books },
+    catalogue,
+    scope,
+    question,
+    versions,
+  ) {
+    const { files, languageOf } = catalogue;
+    const file = (wanted) => files.find(({ id }) => id === wanted);
+    if (scope.length === 1) return file(scope[0]);
+    const asked = db.detectLanguage(question);
+    const about = new Map(titles.map((title) => [title.id, title.about]));
+    const [best] = books.titles
+      .filter(({ id }) => !scope.length || scope.includes(id))
+      .map(({ id, title }) => ({
+        id,
+        fits: [
+          Number(about.has(id)),
+          wordsOfTitle(question, title),
+          about.get(id) || 0,
+          largest(
+            Object.values(versions).map((text) => wordsOfTitle(text, title)),
+          ),
+          Number(languageOf.get(id) === asked),
+        ],
+      }))
+      .sort((a, b) => {
+        const i = a.fits.findIndex((value, k) => value !== b.fits[k]);
+        return i < 0 ? 0 : b.fits[i] - a.fits[i];
+      });
+    return best && file(best.id);
+  }
+
+  // The pages of a book that a question about its end, its beginning or one of
+  // its chapters is answered from. None for all other questions.
+  async function pagesOfPlace(config, book, question, room, ask) {
+    const place = placeIn(await ask(placePrompt(question, book)));
+    if (!place) return [];
+    const parts = partsOf(await db.outline(config, book.id));
+    let pages = [];
+    if (place !== "part") {
+      pages = pagesAt(place, parts, room);
+    } else if (parts.some(({ name }) => name)) {
+      const part = await ask(partPrompt(question, partNames(parts, question)));
+      pages = pagesAcross(pagesOfPart(part, parts), room);
+    }
+    const ids = pages.map(({ id }) => id);
+    const rows = await db.passages(config, ids, false);
+    const byId = new Map(rows.map(({ passage }) => [passage.chunkId, passage]));
+    return ids.map((id) => ({ ...byId.get(id), place }));
+  }
+
   // Null when the embedding model does not answer and there is no word index.
   async function retrieve(message, options) {
-    const { config, complete, earlier, signal, limit = 15 } = options;
+    const { config, complete, earlier, signal } = options;
+    const { limit = 15, maxChars = Infinity } = options;
     const started = Date.now();
     const catalogue = await db.catalogue(config);
     if (!catalogue.passages) return { passages: [], report: {} };
@@ -1806,7 +1925,43 @@ function createRetrieval(db) {
       scope: options.fileIds || [],
       pasted: question === message ? [] : stemWords(endsOf(message)),
     };
-    const found = await search(config, catalogue, understood, wanted);
+    const book = bookAskedAbout(
+      understood,
+      catalogue,
+      wanted.scope,
+      question,
+      versions,
+    );
+    const ask = async (prompt) => {
+      const messages = [{ role: "user", content: prompt }];
+      const reply = await withTimeout(
+        (stop) => complete(messages, { signal: stop }),
+        MODEL_TIMEOUT_MS,
+        signal,
+      );
+      return withoutThought(reply);
+    };
+    const [found, pages] = await Promise.all([
+      search(config, catalogue, understood, wanted),
+      book && typeof complete === "function"
+        ? pagesOfPlace(
+            config,
+            book,
+            question,
+            {
+              passages: Math.ceil(limit * PLACE_SHARE),
+              chars: maxChars * PLACE_SHARE,
+            },
+            ask,
+          ).catch((error) => {
+            signal?.throwIfAborted();
+            console.warn(
+              `[library] the place in the book could not be looked up: ${error.message}`,
+            );
+            return [];
+          })
+        : [],
+    ]);
     if (!found) return null;
     lap("search");
     const candidates = await weighCandidates(
@@ -1829,11 +1984,26 @@ function createRetrieval(db) {
       }
     }
     lap("read");
+    if (config.search?.rerankerModel && ranked.length) {
+      try {
+        ranked = await readWithReranker(config, versions, ranked);
+      } catch (error) {
+        console.warn(
+          `[library] the reranker does not answer, going on without it: ${error.message}`,
+        );
+      }
+      lap("rerank");
+    }
+    const given = new Set(pages.map(({ chunkId }) => chunkId));
+    const best = pickPassages(
+      ranked.filter(({ chunkId }) => !given.has(chunkId)),
+      limit - pages.length,
+    );
     return {
-      passages: pickPassages(ranked, limit).map(({ passage, score }) => ({
-        ...passage,
-        score,
-      })),
+      passages: [
+        ...pages,
+        ...best.map(({ passage, score }) => ({ ...passage, score })),
+      ],
       candidates: options.explain ? candidates : undefined,
       report: {
         // A long message has its question before or after another text.
@@ -1855,6 +2025,7 @@ function createRetrieval(db) {
             understood.parts[language].subject,
           ]),
         ),
+        place: pages[0]?.place || "",
         times,
       },
     };

@@ -19,6 +19,9 @@ const {
   searchLibraryFiles,
 } = require("../library/store");
 
+// How soon the library is prepared again when the embedding model did not answer.
+const PREPARE_AGAIN_MS = 10 * 60 * 1000;
+
 module.exports = function createLibraryDomain(deps) {
   const {
     DATA_DIR,
@@ -39,6 +42,7 @@ module.exports = function createLibraryDomain(deps) {
 
   let activeLibraryIndexJob = null;
   let lastLibraryIndexJob = null;
+  let preparation = null;
 
   function formatIndexedLibraryFilesExport(files, config) {
     const lines = [
@@ -318,13 +322,27 @@ module.exports = function createLibraryDomain(deps) {
     }
   }
 
-  // After an update, or when keyword search has just been switched on. An
-  // index run does the same before it starts.
+  // After an update, or when keyword search has just been switched on.
   function prepareInBackground() {
-    if (activeLibraryIndexJob) return;
-    prepareLibrary().catch((error) => {
-      console.error("[library] could not prepare the library:", error.message);
-    });
+    clearTimeout(preparation);
+    const again = () => {
+      preparation = setTimeout(prepareInBackground, PREPARE_AGAIN_MS);
+      preparation.unref();
+    };
+    if (activeLibraryIndexJob) {
+      again();
+      return;
+    }
+    prepareLibrary()
+      .then((finished) => {
+        if (!finished) again();
+      })
+      .catch((error) => {
+        console.error(
+          "[library] could not prepare the library:",
+          error.message,
+        );
+      });
   }
 
   async function handleRequest(ctx) {

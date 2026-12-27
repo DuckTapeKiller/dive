@@ -310,6 +310,7 @@ function normalizeDatabaseConfig(raw) {
   );
   const normalizedSearch = {
     keywordEnabled: search.keywordEnabled === true,
+    rerankerModel: String(search.rerankerModel || "").trim(),
     defaultLimit: clampInteger(search.defaultLimit, 5, 1, 50),
     maxLimit: clampInteger(search.maxLimit, 50, 1, 50),
     maxContextChars: clampInteger(search.maxContextChars, 12000, 1000, 50000),
@@ -689,6 +690,7 @@ function renderDatabaseConfigForm() {
   const semanticInput = document.getElementById("databaseSemanticEnabledInput");
   const keywordInput = document.getElementById("databaseKeywordEnabledInput");
   const baseUrlInput = document.getElementById("databaseEmbeddingBaseUrlInput");
+  const rerankerInput = document.getElementById("databaseRerankerModelInput");
   const batchInput = document.getElementById("databaseEmbeddingBatchInput");
   const dimensionsInput = document.getElementById(
     "databaseEmbeddingDimensionsInput",
@@ -738,6 +740,9 @@ function renderDatabaseConfigForm() {
       databaseConfig.embedding.model,
       databaseConfig.embedding.ollamaBaseUrl,
     );
+  }
+  if (rerankerInput) {
+    rerankerInput.value = databaseConfig.search.rerankerModel;
   }
   if (batchInput) {
     batchInput.value = String(databaseConfig.embedding.batchSize);
@@ -1041,6 +1046,8 @@ function collectDatabaseConfigFromForm() {
       ...current.search,
       keywordEnabled: document.getElementById("databaseKeywordEnabledInput")
         ?.checked,
+      rerankerModel: document.getElementById("databaseRerankerModelInput")
+        ?.value,
       defaultLimit: requestedDefaultLimit,
       maxLimit: requestedMaxLimit,
       maxContextChars: document.getElementById("libraryMaxContextInput")?.value,
@@ -1214,6 +1221,14 @@ function renderSavedDatabaseStatus(status) {
     typeof keywordProgress === "number"
       ? ` | keyword index ${Math.floor(keywordProgress * 100)}%`
       : "";
+  const textProgress = status.search?.textProgress;
+  const textLabel =
+    typeof textProgress === "number"
+      ? ` | completing books ${Math.floor(textProgress * 100)}%`
+      : "";
+  const rerankerLabel = status.search?.rerankerFailed
+    ? " | reranker not answering"
+    : "";
   const vectorLabel = `${
     status.embedding?.sqliteVecConfigured
       ? `sqlite-vec ${status.embedding?.quantization || "int8"}`
@@ -1222,7 +1237,7 @@ function renderSavedDatabaseStatus(status) {
         : status.search?.keywordEnabled
           ? "FTS5 only"
           : "compact only"
-  }${keywordLabel}`;
+  }${keywordLabel}${textLabel}${rerankerLabel}`;
   const sqliteLabel = status.sqliteAvailable
     ? status.sqliteCanLoadExtensions
       ? `extensions on | ${basenameFromPath(status.sqliteExtensionPath || status.sqlitePath)}`

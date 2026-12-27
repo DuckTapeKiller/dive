@@ -16,6 +16,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "dive-retrieval-test-"));
 process.env.DIVE_DATA_DIR = dataDir;
 
 const {
+  buildChatLibraryContext,
   getLibraryStatus,
   indexLibrary,
   loadLibraryConfig,
@@ -95,15 +96,20 @@ function embedding(text) {
 }
 
 // Requests it refuses because it is still loading its model, and what it was
-// asked to read.
+// asked to read. The reranker is on the same server.
 let loading = 0;
 let read = [];
+let rerank = null;
 const embedder = http.createServer((req, res) => {
   let body = "";
   req.on("data", (part) => {
     body += part;
   });
   req.on("end", () => {
+    if (req.url === "/v1/rerank" && rerank) {
+      res.end(JSON.stringify(rerank(JSON.parse(body))));
+      return;
+    }
     if (req.url !== "/v1/embeddings") {
       res.writeHead(404).end();
       return;
@@ -345,8 +351,9 @@ const TRANSLATIONS = {
   'What does "aura" mean?': "¿Qué significa «aura»?",
   "¿De qué trata El pasajero?": "What is El pasajero about?",
 };
-function translator(asked = []) {
+function translator(asked = [], place = () => "any") {
   return async ([{ content }]) => {
+    if (!/Question: /.test(content)) return place(content);
     asked.push(content);
     const question = content.match(/Question: (.*)$/s)[1];
     const other = TRANSLATIONS[question];
@@ -998,6 +1005,292 @@ test("a book is not cut short: its passages hold every word of it", async (t) =>
   }
 });
 
+// ------------------------------------------------------- a place in a book
+
+// Neither the words nor the meaning of these questions are those of the pages
+// that answer them.
+const askedOfPlace = (place, part) => (prompt) =>
+  prompt.startsWith("A reader asks about the book") ? place : part;
+
+test("how a book ends is answered from its last pages", async (t) => {
+  if (ready) return t.skip(ready);
+  const { passages, report } = await retrieveFromLibrary(
+    "How does The Patient Baker end?",
+    { complete: translator([], askedOfPlace("last")), limit: 6 },
+  );
+  assert.strictEqual(report.place, "last");
+  assert.strictEqual(passages.length, 6);
+  const pages = passages.filter((passage) => passage.place === "last");
+  assert.ok(pages.length > 0 && pages.length <= 4, `${pages.length} pages`);
+  assert.deepStrictEqual(passages.slice(0, pages.length), pages);
+  assert.ok(pages.every((page) => page.title === "The Patient Baker"));
+  assert.match(pages[pages.length - 1].text, /The quarry was the first thing/);
+  const given = passages.map((passage) => passage.chunkId);
+  assert.strictEqual(new Set(given).size, given.length, "given twice");
+});
+
+test("the last pages leave room for others, and are not cut off", async (t) => {
+  if (ready) return t.skip(ready);
+  const question = "How does The Patient Baker end?";
+  const complete = translator([], askedOfPlace("last"));
+  const pagesIn = (passages) => passages.filter(({ place }) => place);
+  const { passages } = await retrieveFromLibrary(question, {
+    complete,
+    limit: 3,
+  });
+  assert.strictEqual(passages.length, 3);
+  assert.strictEqual(pagesIn(passages).length, 2);
+  const { contextResults } = await buildChatLibraryContext(
+    question,
+    { enabled: true, limit: 12, maxContextChars: 1500 },
+    { complete },
+  );
+  const pages = pagesIn(contextResults);
+  assert.ok(pages.length > 0 && pages.length < contextResults.length);
+  assert.strictEqual(pages.at(-1).text, pagesIn(passages).at(-1).text);
+  assert.match(pages.at(-1).text, /The quarry was the first thing/);
+});
+
+test("a chapter that is named is given from its first page", async (t) => {
+  if (ready) return t.skip(ready);
+  const { passages } = await retrieveFromLibrary(
+    "What happens in the chapter On Dreams of Civilization in Transition?",
+    { complete: translator([], askedOfPlace("part", "On Dreams")), limit: 6 },
+  );
+  assert.strictEqual(passages[0].place, "part");
+  assert.strictEqual(passages[0].heading, "On Dreams");
+  assert.match(passages[0].text, /In dreams the soul speaks in pictures/);
+});
+
+test("other questions, and a model that fails, leave the search as it is", async (t) => {
+  if (ready) return t.skip(ready);
+  const question = "What is The Patient Baker about?";
+  const search = (place) =>
+    retrieveFromLibrary(question, {
+      complete: translator([], place),
+      limit: 4,
+    });
+  const usual = await search(() => "any");
+  assert.strictEqual(usual.report.place, "");
+  for (const place of [
+    askedOfPlace("part", "none"),
+    () => {
+      throw new Error("the model is gone");
+    },
+  ]) {
+    assert.deepStrictEqual((await search(place)).passages, usual.passages);
+  }
+});
+
+test("a title that could be an ordinary word is one if the model says so", async (t) => {
+  if (ready) return t.skip(ready);
+  const withNovels = await libraryOfNovels();
+  const asked = [];
+  const search = (place) =>
+    retrieveFromLibrary("como termina aura", {
+      config: withNovels,
+      complete: translator([], (prompt) => {
+        asked.push(prompt);
+        return place;
+      }),
+      limit: 4,
+    });
+  const { passages } = await search("last");
+  assert.strictEqual(passages[0].title, "Aura");
+  assert.strictEqual(passages[0].place, "last");
+  assert.match(asked[0], /the book "Aura" by [^"]+: "como termina aura"/);
+  assert.ok((await search("any")).passages.every(({ place }) => !place));
+});
+
+test("of two titles that share a word, the one the reader writes is meant", async (t) => {
+  if (ready) return t.skip(ready);
+  const folder = path.join(dataDir, "alike");
+  fs.mkdirSync(folder);
+  for (const [name, title, author] of [
+    ["a.epub", "Herencia", "Elsa Montes"],
+    ["b.epub", "La herencia", "Paul Reed"],
+  ]) {
+    const chapters = [
+      ["Uno", `${title}, primera parte.`, ...FILLER.Spanish],
+      ["Dos", `${title}, segunda parte.`, ...FILLER.Spanish],
+    ];
+    fs.writeFileSync(
+      path.join(folder, name),
+      epub({ title, author, chapters }),
+    );
+  }
+  const alike = config({
+    databasePath: path.join(dataDir, "alike.sqlite"),
+    sources: [
+      { name: "Books", type: "book", path: folder, extensions: [".epub"] },
+    ],
+  });
+  await indexLibrary({ config: alike, compact: false });
+  for (const [question, en, es, title] of [
+    [
+      "como termina la herencia",
+      "How does the inheritance end?",
+      "",
+      "La herencia",
+    ],
+    ["How does Herencia end?", "", "¿Cómo termina La Herencia?", "Herencia"],
+    ["como termina herencia", "How does inheritance end?", "", "Herencia"],
+    [
+      "how does the legacy end",
+      "",
+      "¿Cómo termina la herencia?",
+      "La herencia",
+    ],
+    [
+      "How does La herencia end?",
+      "How does the estate end?",
+      "¿Cómo termina La herencia?",
+      "La herencia",
+    ],
+  ]) {
+    const { passages } = await retrieveFromLibrary(question, {
+      config: alike,
+      complete: async ([{ content }]) => {
+        if (!/Question: /.test(content)) {
+          // In the reader's words: the title may be lost in a translation.
+          assert.ok(content.includes(`"${question}"`), content);
+          return "last";
+        }
+        return JSON.stringify({ en: en || question, es: es || question });
+      },
+      limit: 4,
+    });
+    assert.strictEqual(passages[0].place, "last", question);
+    assert.strictEqual(passages[0].title, title, question);
+  }
+});
+
+test("a question that names no book is not asked for a place", async (t) => {
+  if (ready) return t.skip(ready);
+  let asked = 0;
+  await retrieveFromLibrary("What did Jung think of fascism?", {
+    complete: translator([], () => {
+      asked += 1;
+      return "last";
+    }),
+  });
+  assert.strictEqual(asked, 0);
+});
+
+test("the model is told which pages of the book it is given", async (t) => {
+  if (ready) return t.skip(ready);
+  const { contextMessage } = await buildChatLibraryContext(
+    "How does The Patient Baker end?",
+    { enabled: true, limit: 6 },
+    { complete: translator([], askedOfPlace("last")) },
+  );
+  // Next to the question, where small models read best: after all others.
+  const [others, pages, ...more] = contextMessage.content.split(
+    /The passages from here on are the last pages of .*/,
+  );
+  assert.deepStrictEqual(more, []);
+  assert.match(others, /^Work: /m);
+  assert.strictEqual(
+    pages.match(/^Work: /gm).length,
+    pages.match(/^Work: The Patient Baker/gm).length,
+  );
+  assert.match(pages, /The quarry was the first thing/);
+  // Before the pages and after them, never with each of them: small models copy
+  // that into the answer as if it were the source.
+  const passages = pages.replace(/\nThese were the last pages .*$/, "");
+  assert.notStrictEqual(passages, pages);
+  assert.doesNotMatch(passages, /last|pages|part/i);
+  // What the model has to do stands next to the page that it needs.
+  const beginning = await buildChatLibraryContext(
+    "How does The Patient Baker begin?",
+    { enabled: true, limit: 6 },
+    { complete: translator([], askedOfPlace("first")) },
+  );
+  assert.match(
+    beginning.contextMessage.content,
+    /When you say how it begins, .*\n\nWork: The Patient Baker/,
+  );
+  assert.doesNotMatch(beginning.contextMessage.content, /These were the/);
+});
+
+// ------------------------------------------------------------- the reranker
+
+const withReranker = async (search) => {
+  const usual = loadLibraryConfig();
+  saveLibraryConfig({
+    ...usual,
+    search: { ...usual.search, rerankerModel: "a-reranker" },
+  });
+  try {
+    return await search();
+  } finally {
+    saveLibraryConfig(usual);
+    rerank = null;
+  }
+};
+const FASCISM = "What did Jung think of fascism?";
+const ask = (options) =>
+  retrieveFromLibrary(FASCISM, { complete: translator(), ...options });
+
+test("a reranker moves up the passages it finds best", async (t) => {
+  if (ready) return t.skip(ready);
+  const usual = await ask({ limit: 10 });
+  const wanted = usual.passages[4].text;
+  const asked = [];
+  rerank = (request) => {
+    asked.push(request);
+    // In an order and on a scale of its own.
+    const results = request.documents.map((text, index) => ({
+      index,
+      relevance_score: text === wanted ? 70 : 40 + index / 100,
+    }));
+    return { results: results.reverse() };
+  };
+  const { passages } = await withReranker(() => ask({ limit: 10 }));
+  const place = passages.findIndex(({ text }) => text === wanted);
+  assert.ok(place < 4, `it was the fifth and is now number ${place + 1}`);
+  assert.deepStrictEqual(
+    passages.map(({ chunkId }) => chunkId).sort(),
+    usual.passages.map(({ chunkId }) => chunkId).sort(),
+  );
+  // Every passage with the question in its own language.
+  assert.deepStrictEqual(asked.map(({ query }) => query).sort(), [
+    FASCISM,
+    "¿Qué pensaba Jung del fascismo?",
+  ]);
+  assert.ok(asked.every(({ model }) => model === "a-reranker"));
+  const documents = asked.flatMap((request) => request.documents);
+  assert.ok(documents.length <= 20, `${documents.length} passages read`);
+});
+
+test("without its answer the search is as usual, and the status says so", async (t) => {
+  if (ready) return t.skip(ready);
+  const usual = await ask({ limit: 10 });
+  for (const answer of [
+    null,
+    () => ({ error: "no such model" }),
+    ({ documents }) => ({
+      results: documents.slice(1).map((_text, index) => ({
+        index,
+        relevance_score: 1,
+      })),
+    }),
+  ]) {
+    rerank = answer;
+    await withReranker(async () => {
+      assert.deepStrictEqual(
+        (await ask({ limit: 10 })).passages,
+        usual.passages,
+      );
+      assert.strictEqual(
+        (await getLibraryStatus()).search.rerankerFailed,
+        true,
+      );
+    });
+  }
+  assert.strictEqual((await getLibraryStatus()).search.rerankerFailed, false);
+});
+
 // ------------------------------------------------- the database and its state
 
 test("a library made by an earlier version is brought up to date by itself", async (t) => {
@@ -1115,6 +1408,7 @@ test("books indexed before there was an embedding model are cut again to fit it"
 test("a search the reader has stopped ends at once", async (t) => {
   if (ready) return t.skip(ready);
   const reader = new AbortController();
+  const started = Date.now();
   let asked = null;
   const search = searchLibrary("What did Jung think of fascism?", {
     signal: reader.signal,
@@ -1126,6 +1420,7 @@ test("a search the reader has stopped ends at once", async (t) => {
   });
   await assert.rejects(search, { name: "AbortError" });
   assert.ok(asked.aborted, "the model was left writing");
+  assert.ok(Date.now() - started < 10000, "it waited for the model");
 });
 
 test("with the embedding server down the library is still searched, by words", async (t) => {

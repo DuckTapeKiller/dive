@@ -20,6 +20,8 @@ const {
 const { keywordText, rarity, splitWords, stemWord } = require("./words");
 const { chapterOf, nameChapters } = require("./chapters");
 const { buildPassages } = require("./passages");
+const { passagesWithMissingText } = require("./missing");
+const { PLACES } = require("./place");
 const { LONG_MESSAGE, createRetrieval } = require("./retrieval");
 const CONFIG_FILE = path.join(DATA_DIR, "library-config.json");
 const DEFAULT_CONFIG_FILE = path.join(__dirname, "config.default.json");
@@ -655,6 +657,7 @@ function normalizeConfig(rawConfig) {
     keywordEnabled:
       Number(merged.version) < CONFIG_VERSION ||
       merged.search?.keywordEnabled === true,
+    rerankerModel: String(merged.search?.rerankerModel || "").trim(),
     defaultLimit: clampNumber(merged.search?.defaultLimit, 1, 50, 5),
     maxLimit: usesLegacySearchMaxLimit
       ? 50
@@ -1132,6 +1135,12 @@ async function setUpDatabase(config) {
   );
   await ensureTableColumn(
     config.databasePath,
+    "library_files",
+    "passage_rules",
+    "TEXT NOT NULL DEFAULT ''",
+  );
+  await ensureTableColumn(
+    config.databasePath,
     "library_chunks",
     "text_compressed",
     "BLOB",
@@ -1224,7 +1233,7 @@ function wordIndexSql() {
   tokenize='ascii'
 );`;
 }
-const WORD_INDEX_BATCH = 2000;
+const PASSAGE_BATCH = 2000;
 const MERGE_PAGES = 1000;
 // How a word is written is read off this many passages from each part of the
 // library. SQLite joins at most 500 parts in one query.
@@ -1307,7 +1316,7 @@ FROM library_chunks c
 WHERE c.id > ${sqlInteger(last)}
   AND NOT EXISTS (SELECT 1 FROM library_words_docsize d WHERE d.id = c.id)
 ORDER BY c.id
-LIMIT ${WORD_INDEX_BATCH};`,
+LIMIT ${PASSAGE_BATCH};`,
     );
     if (!rows.length) break;
     await runSqliteScript(
@@ -1323,7 +1332,7 @@ LIMIT ${WORD_INDEX_BATCH};`,
     filled += rows.length;
     options.onProgress?.({ filled, total });
   }
-  if (filled > total / 2 && filled > WORD_INDEX_BATCH) {
+  if (filled > total / 2 && filled > PASSAGE_BATCH) {
     await joinWordIndexParts(config);
   }
   return filled;
@@ -1334,17 +1343,39 @@ LIMIT ${WORD_INDEX_BATCH};`,
 let wordIndexFill = null;
 
 const WORKER_FILE = path.join(__dirname, "worker.js");
-const LONG_TASKS = { fillWordIndex, renameChapters };
+const LONG_TASKS = { addMissingText, fillWordIndex, renameChapters };
+
+// How many searches are running and when the last one ended, in seconds. In
+// shared memory, so that the threads can let them go first.
+const searches = new Int32Array(new SharedArrayBuffer(8));
+const TIME_TO_ANSWER = 120;
+
+function secondsNow() {
+  return Math.floor(Date.now() / 1000);
+}
+
+// The model that answers uses the same processor, so it gets some time as well.
+async function letSearchesGoFirst(shared) {
+  if (!shared) return;
+  while (
+    Atomics.load(shared, 0) > 0 ||
+    secondsNow() - Atomics.load(shared, 1) < TIME_TO_ANSWER
+  ) {
+    await sleep(500);
+  }
+}
 
 // A whole library takes minutes, so the server hands this to a thread of its own
 // and keeps answering. The single-file build has no worker file and does it
 // here.
 function runInThread(task, config, onProgress = () => {}) {
   if (!fs.existsSync(WORKER_FILE)) {
-    return LONG_TASKS[task](config, { onProgress });
+    return LONG_TASKS[task](config, { onProgress, searches });
   }
   return new Promise((resolve, reject) => {
-    const worker = new Worker(WORKER_FILE, { workerData: { task, config } });
+    const worker = new Worker(WORKER_FILE, {
+      workerData: { task, config, searches },
+    });
     worker.on("message", onProgress);
     worker.on("error", reject);
     worker.on("exit", (code) =>
@@ -1363,7 +1394,7 @@ async function completeWordIndex(config) {
   }
   const missing = await countPassagesWithoutWords(config);
   if (!missing) return;
-  if (missing <= WORD_INDEX_BATCH) {
+  if (missing <= PASSAGE_BATCH) {
     await fillWordIndex(config);
     return;
   }
@@ -1390,17 +1421,17 @@ ORDER BY id;`,
   );
 }
 
-// The chapter names that the passages of a book would get now, as far as they
-// differ. None when the book no longer has the text the passages were cut from.
-async function newChapterNames(config, file) {
-  const paragraphs = namedParagraphs(await readLibraryDocument(file));
-  const indexAt = new Map(
-    paragraphs.map(({ startLine }, index) => [startLine, index]),
-  );
-  const rows = await runSqliteJson(
-    config.databasePath,
-    `SELECT
+// The passages of a book, read some at a time: SQLite does not hand over the text
+// of the largest books in one answer.
+async function* passagesOfBook(config, fileId) {
+  let last = -1;
+  let rows;
+  do {
+    rows = await runSqliteJson(
+      config.databasePath,
+      `SELECT
   c.id AS id,
+  c.chunk_index AS chunkIndex,
   c.heading AS heading,
   c.start_line AS startLine,
   c.end_line AS endLine,
@@ -1408,19 +1439,34 @@ async function newChapterNames(config, file) {
   hex(c.text_compressed) AS textCompressedHex,
   c.text_encoding AS textEncoding
 FROM library_chunks c
-WHERE c.file_id = ${sqlInteger(file.id)};`,
+WHERE c.file_id = ${sqlInteger(fileId)}
+  AND c.chunk_index > ${sqlInteger(last)}
+ORDER BY c.chunk_index
+LIMIT ${PASSAGE_BATCH};`,
+    );
+    for (const row of rows) yield { ...row, text: decompressChunkText(row) };
+    last = rows[rows.length - 1]?.chunkIndex;
+  } while (rows.length === PASSAGE_BATCH);
+}
+
+// The chapter names that the passages of a book would get now, as far as they
+// differ. None when the book no longer has the text the passages were cut from.
+async function newChapterNames(config, file) {
+  const paragraphs = namedParagraphs(await readLibraryDocument(file));
+  const indexAt = new Map(
+    paragraphs.map(({ startLine }, index) => [startLine, index]),
   );
   const renamed = [];
-  for (const row of rows) {
-    const text = decompressChunkText(row);
-    const from = indexAt.get(row.startLine);
+  for await (const passage of passagesOfBook(config, file.id)) {
+    const { id, text, startLine, endLine } = passage;
+    const from = indexAt.get(startLine);
     const opening = text.split("\n", 1)[0].slice(0, 80).trim();
     if (!paragraphs[from]?.text.includes(opening)) return [];
     let to = from;
-    while (paragraphs[to + 1]?.startLine <= row.endLine) to += 1;
+    while (paragraphs[to + 1]?.startLine <= endLine) to += 1;
     const heading = chapterOf(paragraphs.slice(from, to + 1));
-    if (heading === row.heading) continue;
-    renamed.push({ id: row.id, heading, words: keywordText(heading, text) });
+    if (heading === passage.heading) continue;
+    renamed.push({ id, heading, words: keywordText(heading, text) });
   }
   return renamed;
 }
@@ -1445,7 +1491,7 @@ async function renameChapters(config, options = {}) {
     }
     options.onProgress?.({ done: index + 1, total: files.length });
   }
-  if (renamed > WORD_INDEX_BATCH && config.search?.keywordEnabled === true) {
+  if (renamed > PASSAGE_BATCH && config.search?.keywordEnabled === true) {
     await joinWordIndexParts(config);
   }
   return renamed;
@@ -1498,16 +1544,167 @@ async function completeChapterNames(config) {
   return chapterNaming;
 }
 
+// The rules in passages.js, which leave nothing out. A book without them may
+// have lost text: see missing.js.
+const PASSAGE_RULES = "whole-1";
+
+function booksWithOlderPassages(config) {
+  return runSqliteJson(
+    config.databasePath,
+    `SELECT id, path, size_bytes AS sizeBytes, mtime_ms AS mtimeMs
+FROM library_files
+WHERE passage_rules <> ${sqlLiteral(PASSAGE_RULES)}
+ORDER BY id;`,
+  );
+}
+
+// The text that a book has and its passages have not, as passages that come
+// after them.
+async function missingPassages(config, file) {
+  const document = await readLibraryDocument(file);
+  let last = -1;
+  async function* stored() {
+    for await (const passage of passagesOfBook(config, file.id)) {
+      last = passage.chunkIndex;
+      yield passage;
+    }
+  }
+  const missing = await passagesWithMissingText(
+    buildChunks(document, chunkingFor(config)),
+    stored(),
+  );
+  return missing.map((passage, index) => ({
+    ...passage,
+    chunkIndex: last + 1 + index,
+  }));
+}
+
+// Adds what an earlier version cut off the books. Their other passages stay as
+// they are. What has been added is no longer missing, so this can stop anywhere
+// and go on another time.
+async function addMissingText(config, options = {}) {
+  const withVectors = Boolean(await getIndexedEmbeddingModel(config));
+  // The library has vectors that cannot be used now. The new passages would be
+  // the only ones without.
+  if (withVectors && !(await hasStoredVectors(config))) return 0;
+  const files = await booksWithOlderPassages(config);
+  const [{ total }] = await runSqliteJson(
+    config.databasePath,
+    "SELECT COUNT(*) AS total FROM library_files;",
+  );
+  const before = total - files.length;
+  let added = 0;
+  for (const [index, file] of files.entries()) {
+    assertNotCancelled(options);
+    options.onProgress?.({ done: before + index, total });
+    // The disk with the books may not be connected. A book that changed is cut
+    // anew by the next index run.
+    const stat = await fs.promises.stat(file.path).catch(() => null);
+    if (!stat || !isSameFile(file, stat)) continue;
+    try {
+      await letSearchesGoFirst(options.searches);
+      const passages = await missingPassages(config, file);
+      const { batchSize } = config.embedding;
+      for (let start = 0; start < passages.length; start += batchSize) {
+        const batch = passages.slice(start, start + batchSize);
+        await letSearchesGoFirst(options.searches);
+        await addPassages(config, file, batch, withVectors);
+        added += batch.length;
+      }
+      await runSqliteScript(
+        config.databasePath,
+        `UPDATE library_files SET passage_rules = ${sqlLiteral(PASSAGE_RULES)}
+WHERE id = ${sqlInteger(file.id)} AND path = ${sqlLiteral(file.path)};`,
+      );
+    } catch (error) {
+      console.warn(
+        `[library] "${path.basename(file.path)}" is not complete yet: ${error.message}`,
+      );
+      // The embedding model does not answer, and would not for the next book.
+      if (error.refused === false) {
+        options.onProgress?.({ interrupted: true });
+        break;
+      }
+    }
+  }
+  if (added > PASSAGE_BATCH && config.search?.keywordEnabled === true) {
+    await joinWordIndexParts(config);
+  }
+  return added;
+}
+
+async function addPassages(config, file, passages, withVectors) {
+  const vectors = withVectors
+    ? await embedAnyLength(
+        config,
+        passages.map((passage) => passage.text),
+      )
+    : [];
+  // Nothing, which fails, when the book was indexed again in the meantime.
+  const bookId = `(
+  SELECT id FROM library_files
+  WHERE id = ${sqlInteger(file.id)}
+    AND path = ${sqlLiteral(file.path)}
+    AND passage_rules <> ${sqlLiteral(PASSAGE_RULES)}
+)`;
+  const rows = passages.flatMap((passage, index) => [
+    insertPassageSql(config, bookId, {
+      ...passage,
+      storedText: compressChunkText(passage.text),
+    }),
+    withVectors
+      ? insertVectorSql(config, passageIdSql(bookId, passage), vectors[index])
+      : "",
+  ]);
+  await runSqliteScript(
+    config.databasePath,
+    `BEGIN IMMEDIATE;
+${rows.join("\n")}
+UPDATE library_files SET chunk_count = chunk_count + ${passages.length}
+WHERE id = ${bookId};
+COMMIT;`,
+    {
+      loadExtensionPath: withVectors
+        ? config.embedding.sqliteVecExtensionPath
+        : "",
+    },
+  );
+}
+
+let textCompletion = null;
+
+// False when the embedding model does not answer and the rest has to wait.
+function completeMissingText(config) {
+  if (textCompletion) return textCompletion.finished;
+  const state = { done: 0, total: 1, interrupted: false };
+  const run = async () => {
+    const books = await booksWithOlderPassages(config);
+    if (books.length) {
+      await runInThread("addMissingText", config, (progress) =>
+        Object.assign(state, progress),
+      );
+    }
+    return !state.interrupted;
+  };
+  state.finished = run().finally(() => {
+    textCompletion = null;
+  });
+  textCompletion = state;
+  return state.finished;
+}
+
 // Brings the database of an earlier version up to what the search uses: the
-// language of every book, the word index and the names of the chapters. Nothing
-// to do on later starts.
+// language of every book, the word index, the names of the chapters and the
+// text that was cut off. Nothing to do on later starts. False when it has to be
+// done again later because the embedding model does not answer.
 async function prepareLibrary() {
   const config = loadLibraryConfig();
-  if (!findSqlitePath() || !fs.existsSync(config.databasePath)) return;
+  if (!findSqlitePath() || !fs.existsSync(config.databasePath)) return true;
   await initDatabase(config);
   await learnBookLanguages(config);
   await completeWordIndex(config);
   await completeChapterNames(config);
+  return completeMissingText(config);
 }
 
 const LANGUAGE_SAMPLES = [0.25, 0.5, 0.75];
@@ -1937,12 +2134,15 @@ LIMIT 1;`,
   return rows[0] || null;
 }
 
+function isSameFile(indexed, stat) {
+  return (
+    Number(indexed.sizeBytes) === stat.size &&
+    Number(indexed.mtimeMs) === Math.round(stat.mtimeMs)
+  );
+}
+
 function existingFileCanBeReused(existing, stat, indexSignature) {
-  if (!existing) return false;
-  const unchanged =
-    Number(existing.sizeBytes) === stat.size &&
-    Number(existing.mtimeMs) === Math.round(stat.mtimeMs);
-  if (!unchanged) return false;
+  if (!existing || !isSameFile(existing, stat)) return false;
   // The signature encodes the extractor version and chunking geometry. A
   // mismatch MUST re-chunk the file, or config/extractor changes silently
   // apply only to new books and the library ends up inconsistently chunked.
@@ -2033,6 +2233,46 @@ async function readLibraryDocument(file) {
   };
 }
 
+function passageIdSql(bookId, { chunkIndex }) {
+  return `(
+  SELECT id FROM library_chunks
+  WHERE file_id = ${bookId} AND chunk_index = ${sqlInteger(chunkIndex)}
+)`;
+}
+
+// `bookId` is SQL that finds the book.
+function insertPassageSql(config, bookId, chunk) {
+  const passage = `INSERT INTO library_chunks(
+  file_id,
+  chunk_index,
+  heading,
+  text,
+  text_compressed,
+  text_encoding,
+  text_size,
+  token_estimate,
+  start_line,
+  end_line
+) VALUES (
+  ${bookId},
+  ${sqlInteger(chunk.chunkIndex)},
+  ${sqlLiteral(chunk.heading)},
+  '',
+  ${sqlBlob(chunk.storedText.compressed)},
+  ${sqlLiteral(chunk.storedText.encoding)},
+  ${sqlInteger(chunk.storedText.rawBytes)},
+  ${sqlInteger(chunk.tokenEstimate)},
+  ${sqlInteger(chunk.startLine, "NULL")},
+  ${sqlInteger(chunk.endLine, "NULL")}
+);`;
+  if (config.search?.keywordEnabled !== true) return passage;
+  return `${passage}
+INSERT INTO library_words(rowid, words) VALUES (
+  ${passageIdSql(bookId, chunk)},
+  ${sqlLiteral(keywordText(chunk.heading, chunk.text))}
+);`;
+}
+
 async function upsertFileChunks(
   config,
   file,
@@ -2046,46 +2286,10 @@ async function upsertFileChunks(
     ...chunk,
     storedText: compressChunkText(chunk.text),
   }));
+  const bookId = `(SELECT id FROM library_files WHERE path = ${sqlLiteral(file.path)})`;
   const chunkSql = storedChunks
-    .map(
-      (chunk) => `INSERT INTO library_chunks(
-  file_id,
-  chunk_index,
-  heading,
-  text,
-  text_compressed,
-  text_encoding,
-  text_size,
-  token_estimate,
-  start_line,
-  end_line
-) VALUES (
-  (SELECT id FROM library_files WHERE path = ${sqlLiteral(file.path)}),
-  ${sqlInteger(chunk.chunkIndex)},
-  ${sqlLiteral(chunk.heading)},
-  '',
-  ${sqlBlob(chunk.storedText.compressed)},
-  ${sqlLiteral(chunk.storedText.encoding)},
-  ${sqlInteger(chunk.storedText.rawBytes)},
-  ${sqlInteger(chunk.tokenEstimate)},
-  ${sqlInteger(chunk.startLine, "NULL")},
-  ${sqlInteger(chunk.endLine, "NULL")}
-);`,
-    )
+    .map((chunk) => insertPassageSql(config, bookId, chunk))
     .join("\n");
-  const wordsSql =
-    config.search?.keywordEnabled === true
-      ? storedChunks
-          .map(
-            (chunk) => `INSERT INTO library_words(rowid, words)
-SELECT c.id, ${sqlLiteral(keywordText(chunk.heading, chunk.text))}
-FROM library_chunks c
-JOIN library_files f ON f.id = c.file_id
-WHERE f.path = ${sqlLiteral(file.path)}
-  AND c.chunk_index = ${sqlInteger(chunk.chunkIndex)};`,
-          )
-          .join("\n")
-      : "";
   // Vector rows are deleted INSIDE the same transaction that replaces the
   // chunks. Deleting them beforehand left a window where a failed transaction
   // orphaned stale vectors, and SQLite rowid reuse could then pair an old
@@ -2130,6 +2334,7 @@ INSERT INTO library_files(
   index_signature,
   language,
   chapter_rules,
+  passage_rules,
   indexed_at,
   chunk_count
 ) VALUES (
@@ -2144,11 +2349,11 @@ INSERT INTO library_files(
   ${sqlLiteral(indexSignature)},
   ${sqlLiteral(bookLanguage(sampleForLanguage(chunks).map((chunk) => chunk.text)))},
   ${sqlLiteral(CHAPTER_RULES)},
+  ${sqlLiteral(PASSAGE_RULES)},
   CURRENT_TIMESTAMP,
   ${sqlInteger(chunks.length)}
 );
 ${chunkSql}
-${wordsSql}
 COMMIT;`,
     {
       loadExtensionPath: vectorConfigured
@@ -2328,6 +2533,13 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function embeddingServer(config) {
+  return normalizeOllamaBaseUrl(config.embedding.ollamaBaseUrl).replace(
+    /\/v\d+$/,
+    "",
+  );
+}
+
 // The embedding server can be Ollama OR any OpenAI-compatible server
 // (LM Studio, llama.cpp). The endpoint chain tries, in order:
 //   1. POST {base}/api/embed        (Ollama native, batched)
@@ -2336,9 +2548,7 @@ function sleep(ms) {
 // so pointing the Embedding Server URL at http://127.0.0.1:1234 makes the
 // whole library pipeline work with LM Studio and no Ollama installed.
 async function embedTexts(config, texts, purpose = "document") {
-  const baseUrl = normalizeOllamaBaseUrl(
-    config.embedding.ollamaBaseUrl,
-  ).replace(/\/v\d+$/, "");
+  const baseUrl = embeddingServer(config);
   const model = config.embedding.model;
   const inputs = texts.map((text) =>
     formatEmbeddingInput(config, text, purpose),
@@ -2448,6 +2658,36 @@ async function embedTexts(config, texts, purpose = "document") {
   );
 }
 
+let rerankerFailed = false;
+
+// How well each text answers the question, by a model that is made to tell. The
+// marks have a scale of their own.
+async function markTexts(config, question, texts) {
+  try {
+    const res = await fetchWithTimeout(`${embeddingServer(config)}/v1/rerank`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: config.search.rerankerModel,
+        query: question,
+        documents: texts,
+      }),
+    });
+    if (!res.ok) throw new Error(`${res.status} ${await readOllamaError(res)}`);
+    const { results } = await res.json();
+    const marks = [];
+    for (const { index, relevance_score: mark } of results) marks[index] = mark;
+    if (!texts.every((_text, index) => Number.isFinite(marks[index]))) {
+      throw new Error("some passages have no mark");
+    }
+    rerankerFailed = false;
+    return marks;
+  } catch (error) {
+    rerankerFailed = true;
+    throw error;
+  }
+}
+
 const SHORTER_TEXT_SHARE = 0.85;
 const SHORTER_TEXT_ATTEMPTS = 8;
 
@@ -2493,6 +2733,19 @@ function emitEmbeddingIssue(options, issue) {
   });
 }
 
+// `chunkId` is the number of a passage or SQL that finds it.
+function insertVectorSql(config, chunkId, vector, vectorTableReady = true) {
+  const embedding = `INSERT OR REPLACE INTO library_embeddings(chunk_id, model, dimensions, created_at)
+VALUES (${chunkId}, ${sqlLiteral(config.embedding.model)}, ${sqlInteger(vector.length)}, CURRENT_TIMESTAMP);`;
+  if (!vectorTableReady) return embedding;
+  // The vector table knows no REPLACE. A vector may be left of a passage that
+  // had this number before.
+  return `${embedding}
+DELETE FROM library_chunks_vec WHERE chunk_id = ${chunkId};
+INSERT INTO library_chunks_vec(chunk_id, embedding)
+VALUES (${chunkId}, ${vectorSqlExpression(config, JSON.stringify(vector))});`;
+}
+
 async function embedAndStoreBatch(config, batch) {
   const vectors = await embedAnyLength(
     config,
@@ -2503,16 +2756,14 @@ async function embedAndStoreBatch(config, batch) {
   const dimensions = firstVector?.length || 0;
   const vectorTableReady = await ensureVectorTable(config, dimensions);
   const insertSql = vectors
-    .map((vector, vectorIndex) => {
-      const chunkId = batch[vectorIndex].id;
-      const vectorJson = JSON.stringify(vector);
-      const commonSql = `INSERT OR REPLACE INTO library_embeddings(chunk_id, model, dimensions, created_at)
-VALUES (${sqlInteger(chunkId)}, ${sqlLiteral(config.embedding.model)}, ${sqlInteger(vector.length)}, CURRENT_TIMESTAMP);`;
-      if (!vectorTableReady) return commonSql;
-      return `${commonSql}
-INSERT OR REPLACE INTO library_chunks_vec(chunk_id, embedding)
-VALUES (${sqlInteger(chunkId)}, ${vectorSqlExpression(config, vectorJson)});`;
-    })
+    .map((vector, index) =>
+      insertVectorSql(
+        config,
+        sqlInteger(batch[index].id),
+        vector,
+        vectorTableReady,
+      ),
+    )
     .join("\n");
   await runSqliteScript(
     config.databasePath,
@@ -4773,13 +5024,27 @@ WHERE c.id IN (${ids.map((id) => sqlInteger(id)).join(", ")});`,
   }));
 }
 
+// The passages of a book as they follow each other in it. Those that were added
+// later have the last numbers.
+function readOutline(config, fileId) {
+  return runSqliteJson(
+    config.databasePath,
+    `SELECT id, heading, token_estimate * ${CHARS_PER_TOKEN} AS size
+FROM library_chunks
+WHERE file_id = ${sqlInteger(fileId)}
+ORDER BY start_line, chunk_index;`,
+  );
+}
+
 const retrieval = createRetrieval({
   catalogue: readCatalogue,
   countWords: countWordsWhenReady,
   detectLanguage: questionLanguage,
   embed: embedAnyLength,
+  mark: markTexts,
   matchWords,
   nearest: nearestPassages,
+  outline: readOutline,
   passages: readPassages,
   samplePassages,
 });
@@ -5490,15 +5755,22 @@ async function retrieveFromLibrary(query, options = {}) {
   );
   if (!(await hasStoredVectors(config))) return null;
   await initDatabase(config);
-  return retrieval.retrieve(query, {
-    config,
-    limit: resultLimit(config, options),
-    fileIds: sanitizeLibraryFileIds(options.fileIds),
-    complete: options.complete,
-    earlier: options.earlier,
-    signal: options.signal,
-    explain: options.explain,
-  });
+  Atomics.add(searches, 0, 1);
+  try {
+    return await retrieval.retrieve(query, {
+      config,
+      limit: resultLimit(config, options),
+      maxChars: options.maxChars,
+      fileIds: sanitizeLibraryFileIds(options.fileIds),
+      complete: options.complete,
+      earlier: options.earlier,
+      signal: options.signal,
+      explain: options.explain,
+    });
+  } finally {
+    Atomics.store(searches, 1, secondsNow());
+    Atomics.sub(searches, 0, 1);
+  }
 }
 
 async function searchLibrary(query, options = {}) {
@@ -5818,12 +6090,20 @@ function buildLibraryContextPayload(results, options = {}) {
   }
   // Not numbered: small models cite the numbers, and the reader does not see
   // them.
-  const passages = trimmed
-    .map((result) => {
-      const sourceLine = `${result.title}${result.author ? ` by ${result.author}` : ""}`;
-      const headingLine = result.heading ? `\nHeading: ${result.heading}` : "";
-      return `Work: ${sourceLine}${headingLine}\nText:\n${result.text}`;
-    })
+  const written = (result) => {
+    const sourceLine = `${result.title}${result.author ? ` by ${result.author}` : ""}`;
+    const headingLine = result.heading ? `\nHeading: ${result.heading}` : "";
+    return `Work: ${sourceLine}${headingLine}\nText:\n${result.text}`;
+  };
+  const fromPlace = trimmed.filter(({ place }) => PLACES[place]);
+  const said = PLACES[fromPlace[0]?.place];
+  const passages = [
+    ...trimmed.filter(({ place }) => !PLACES[place]).map(written),
+    said?.before,
+    ...fromPlace.map(written),
+    said?.after,
+  ]
+    .filter(Boolean)
     .join("\n\n");
   const modeInstruction = strict
     ? "Strict database-only mode is enabled for this question. Answer only from the local library passages below. If the passages do not contain enough evidence, say that the local database did not provide enough evidence. Do not use general knowledge, tools, web results, or assumptions."
@@ -5888,6 +6168,7 @@ async function buildChatLibraryContext(
     config,
     mode: modeKey,
     limit: chatSettings.limit,
+    maxChars: chatSettings.maxContextChars,
     sourceHints: requestOptions?.sourceHints,
     fileIds: requestOptions?.fileIds,
     earlier: requestOptions?.earlier,
@@ -5948,6 +6229,11 @@ async function getLibraryStatus() {
       keywordProgress: wordIndexFill
         ? wordIndexFill.filled / wordIndexFill.total
         : null,
+      // Share of the books that have been looked at for text that is missing.
+      textProgress: textCompletion
+        ? textCompletion.done / textCompletion.total
+        : null,
+      rerankerFailed: Boolean(config.search.rerankerModel) && rerankerFailed,
       defaultLimit: config.search.defaultLimit,
       maxLimit: config.search.maxLimit,
       maxContextChars: config.search.maxContextChars,
@@ -6129,6 +6415,7 @@ module.exports = {
   saveLibraryConfig,
   searchLibrary,
   searchLibraryFiles,
+  addMissingText,
   fillWordIndex,
   renameChapters,
   retrieveFromLibrary,

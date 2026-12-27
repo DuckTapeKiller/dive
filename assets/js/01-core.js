@@ -528,6 +528,7 @@ let databaseConfig = {
   },
   search: {
     keywordEnabled: true,
+    rerankerModel: "",
     defaultLimit: 5,
     maxLimit: 50,
     maxContextChars: 12000,

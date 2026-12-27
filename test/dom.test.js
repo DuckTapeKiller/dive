@@ -1338,6 +1338,30 @@ test("database enable checkbox is independent per mode", async () => {
   assert.deepStrictEqual(errors, []);
 });
 
+test("the reranker of the library is saved, shown and taken out again", async () => {
+  const { dom, errors } = createDom();
+  await waitFor(
+    () =>
+      dom.window.document.getElementById("app-version-label").textContent ===
+      "1.0.5",
+  );
+  const input = dom.window.document.getElementById(
+    "databaseRerankerModelInput",
+  );
+  const save = (name) => {
+    input.value = name;
+    dom.window.eval(
+      "databaseConfig = collectDatabaseConfigFromForm(); renderDatabaseConfigForm();",
+    );
+    return dom.window.eval("databaseConfig.search.rerankerModel");
+  };
+  assert.strictEqual(input.value, "");
+  assert.strictEqual(save(" a-reranker "), "a-reranker");
+  assert.strictEqual(input.value, "a-reranker");
+  assert.strictEqual(save(""), "");
+  assert.deepStrictEqual(errors, []);
+});
+
 test("passages bubble survives history render and mode switch", async () => {
   const { dom, errors } = createDom();
   await waitFor(

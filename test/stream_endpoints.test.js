@@ -619,11 +619,14 @@ test("the library search asks the model of every mode, and Stop works there too"
     },
   });
   await post("/api/library/index", {});
-  let index;
+  const readIndex = async () =>
+    (await fetch(`${BASE}/api/library/index`)).json();
   do {
     await new Promise((r) => setTimeout(r, 100));
-    index = await (await fetch(`${BASE}/api/library/index`)).json();
-  } while (index.running);
+  } while ((await readIndex()).running);
+  // Read once more, as the interface does: the answer that says the job has
+  // ended may still have the counts from just before.
+  const index = await readIndex();
   if (!index.status.embedding?.sqliteVecConfigured) {
     return t.skip("no sqlite-vec for this system");
   }
