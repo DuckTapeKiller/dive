@@ -55,6 +55,21 @@ const {
 const { requireNonPiMode } = require("../mode-state.js");
 const { DIVE_SKILL_MODE_IDS } = require("../assets/js/00-modes.js");
 const { extractWebSources } = require("./web-sources.js");
+const { fetchBinaryGuarded } = require("../skills/research.js");
+
+const PREVIEW_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
+
+// A picture's type by its first bytes, or "" when it is not one. What a site
+// says it sends is not always what it sends.
+function imageTypeOf(bytes) {
+  const head = bytes.subarray(0, 12).toString("latin1");
+  if (head.startsWith("\xff\xd8\xff")) return "image/jpeg";
+  if (head.startsWith("\x89PNG")) return "image/png";
+  if (head.startsWith("GIF8")) return "image/gif";
+  if (/^RIFF[\s\S]{4}WEBP/.test(head)) return "image/webp";
+  if (/^[\s\S]{4}ftypavi[fs]/.test(head)) return "image/avif";
+  return "";
+}
 
 // A model asked to "download this image" answered with links nine times, and
 // each time the user ordered it to use the image tool it explained why the tool
@@ -341,6 +356,26 @@ module.exports = function createChatDomain(deps) {
     }
   }
 
+  // Why a background download failed: its result from the first line that is
+  // neither a count, a folder nor an address. Nobody is waiting in the chat for
+  // that result, so without it a failure was only the word "failed".
+  function downloadFailureReason(message) {
+    const bookkeeping =
+      /^(?:Error: nothing was downloaded|Downloaded \d|Image download completed|Output folder|Folder|URL|Strategy|Exit code|Details|Preview ID|- )|https?:\/\/\S+$/i;
+    const lines = String(message || "")
+      .split("\n")
+      .map((line) => line.trim());
+    const from = lines.findIndex((line) => line && !bookkeeping.test(line));
+    if (from < 0) return "";
+    // With what the user can do about it, up to the next empty line.
+    const to = lines.indexOf("", from);
+    return lines
+      .slice(from, to < 0 ? undefined : to)
+      .join("\n")
+      .replace(/^Error:\s*/i, "")
+      .slice(0, 600);
+  }
+
   function backgroundMediaJobSnapshot(job) {
     return {
       id: job.id,
@@ -353,6 +388,7 @@ module.exports = function createChatDomain(deps) {
       updatedAt: job.updatedAt,
       completedAt: job.completedAt || null,
       message: job.message || "",
+      reason: job.status === "failed" ? downloadFailureReason(job.message) : "",
     };
   }
 
@@ -1256,11 +1292,52 @@ module.exports = function createChatDomain(deps) {
     return result;
   }
 
+  // Whether a plugin's tool is there and turned on for this request.
+  function pluginToolAvailable(name, modeContext) {
+    return (
+      (modeContext.pluginSkills || []).some((skill) => skill?.name === name) &&
+      modeContext.skillsConfig?.[name] !== false
+    );
+  }
+
+  // The tool another one passed the request on to, shown as a step of its own.
+  async function runHandedOver({ name, args }, emit, skillMode, modeContext) {
+    const toolCall = {
+      id: `handed_over_${randomUUID()}`,
+      function: { name, arguments: JSON.stringify(args) },
+    };
+    emit({
+      type: "tool_start",
+      toolName: name,
+      argsPreview: toolCall.function.arguments.slice(0, 300),
+    });
+    let result;
+    try {
+      result = await executeToolCallWithConfirmation(
+        toolCall,
+        emit,
+        skillMode,
+        modeContext,
+        { handedOver: true },
+      );
+    } catch (error) {
+      result = `Error: ${error.message}`;
+    }
+    emit({
+      type: "tool_end",
+      toolName: name,
+      outputPreview: String(result || "").slice(0, 300),
+      isError: isToolErrorResult(result),
+    });
+    return result;
+  }
+
   async function executeToolCallWithConfirmation(
     toolCall,
     emit,
     skillMode,
     modeContext,
+    { handedOver = false } = {},
   ) {
     const { skillsConfig } = modeContext;
     // A disabled skill must NOT crash the stream. Return an instructive result
@@ -1369,11 +1446,30 @@ module.exports = function createChatDomain(deps) {
       });
       return `${job.label} started in the background (job ${job.id}). The conversation is available while it runs.`;
     }
-    const result = await executeSkill(
-      toolCall,
-      skillExecutionContext(skillMode, modeContext, requiresShellConfirmation),
-    );
-    return presentPluginUiResult(result, emit);
+    let next = null;
+    const result = await executeSkill(toolCall, {
+      ...skillExecutionContext(
+        skillMode,
+        modeContext,
+        requiresShellConfirmation,
+      ),
+      askUser: (question) => askUserToChoose({ ...question, emit }),
+      // Left to the model it was chance: told that a post holds a video and
+      // which tool downloads it, a small one said it had been downloaded, and
+      // after a typed command it has no tools to call. Only once, so that two
+      // tools cannot send a request round in circles.
+      handOver: handedOver
+        ? undefined
+        : (name, args) => {
+            if (!pluginToolAvailable(name, modeContext)) return false;
+            next = { name, args: args && typeof args === "object" ? args : {} };
+            return true;
+          },
+    });
+    const answer = presentPluginUiResult(result, emit);
+    return next
+      ? `${answer}\n\n${await runHandedOver(next, emit, skillMode, modeContext)}`
+      : answer;
   }
 
   function confirmationTitleForTool(toolName) {
@@ -1387,6 +1483,7 @@ module.exports = function createChatDomain(deps) {
     if (toolName === "download_media_with_ytdlp") {
       return "Confirm selected media download";
     }
+    if (toolName === "set_download_sign_in") return "Sign-in for downloads";
     return `Action Request (${toolName})`;
   }
 
@@ -1443,6 +1540,21 @@ module.exports = function createChatDomain(deps) {
         return `Download ${selected.length} selected ${mode} ${selected.length === 1 ? "entry" : "entries"} (${selected.length === 1 ? "entry" : "entries"} ${selected.join(", ")}) to ${destination}?`;
       } catch (_error) {
         return "Download the selected media entries?";
+      }
+    }
+    // It lets Dive act as the user on other sites, so it is asked in words.
+    if (toolName === "set_download_sign_in") {
+      try {
+        const browser = String(JSON.parse(command || "{}").browser || "");
+        if (!browser) {
+          return "Show which browser's sign-in Dive may use for downloads?";
+        }
+        if (/^none$/i.test(browser)) {
+          return "Stop using your browsers' sign-ins for downloads, and forget which ones you allowed?";
+        }
+        return `Let Dive use the accounts you are signed in to in ${browser[0].toUpperCase()}${browser.slice(1)} when a site refuses to download for visitors? The site sees such a download as made by your account.`;
+      } catch (_error) {
+        // Shown as it came, below.
       }
     }
     // Code and commands are shown as the model wrote them. They arrive inside
@@ -1518,6 +1630,44 @@ module.exports = function createChatDomain(deps) {
       appendSecurityEvent("shell_command_confirmation_requested", {
         reqId,
         tool: toolName,
+      });
+    });
+  }
+
+  // A choice only the user can make, asked while a tool runs: the video
+  // downloader's "which of your browsers are you signed in with?" when a site
+  // refuses visitors. It uses the approval dialog and the tool waits for it, so
+  // the question and its answer never depend on a model passing them on.
+  // Resolves to the option chosen, or "" when there is no answer.
+  async function askUserToChoose({ emit, title, message, options }) {
+    const choices = (Array.isArray(options) ? options : [])
+      .map((option) => String(option || "").trim())
+      .filter(Boolean)
+      .slice(0, 12);
+    if (!choices.length) return "";
+    return await new Promise((resolve) => {
+      const reqId = "tool_question_" + Date.now() + "_" + randomUUID();
+      const timer = setTimeout(
+        () => {
+          ollamaToolRequests.delete(reqId);
+          resolve("");
+        },
+        5 * 60 * 1000,
+      );
+      ollamaToolRequests.set(reqId, { resolve, timer, options: choices });
+      emit({
+        type: "needs_ui",
+        sessionId: reqId,
+        request: {
+          method: "select",
+          title: String(title || "Your choice").slice(0, 200),
+          message: String(message || "").slice(0, 2000),
+          options: choices,
+          requireUserInteraction: true,
+          // The page's own limit answers approvals with "deny". A question has
+          // no such answer, and takes longer to read.
+          waitsForAnswer: true,
+        },
       });
     });
   }
@@ -2203,6 +2353,35 @@ module.exports = function createChatDomain(deps) {
   async function dispatch(ctx) {
     const { req, res, urlPath, send } = ctx;
 
+    // A picture of a gallery preview that its site lets no other page show
+    // (Instagram's). The panel asks for it here when loading it directly failed.
+    if (req.method === "GET" && urlPath === "/api/media/preview-image") {
+      // Only for Dive's own page: another site could otherwise make Dive fetch
+      // things for it.
+      const from = req.headers["sec-fetch-site"];
+      if (from && from !== "same-origin") {
+        send(403, { error: "Only Dive's own page can ask for this." });
+        return;
+      }
+      try {
+        const image = await fetchBinaryGuarded(
+          ctx.requestUrl?.searchParams?.get("url") || "",
+          { timeout: 20000, maxBytes: PREVIEW_IMAGE_MAX_BYTES },
+        );
+        const type = imageTypeOf(image);
+        if (!type) throw new Error("Not a picture");
+        res.writeHead(200, {
+          "Content-Type": type,
+          "Cache-Control": "private, max-age=3600",
+          "Cross-Origin-Resource-Policy": "same-origin",
+        });
+        res.end(image);
+      } catch (error) {
+        send(404, { error: `The picture cannot be shown: ${error.message}` });
+      }
+      return;
+    }
+
     if (req.method === "GET" && urlPath === "/api/media/downloads") {
       send(200, { jobs: getBackgroundMediaJobs() });
       return;
@@ -2287,12 +2466,23 @@ module.exports = function createChatDomain(deps) {
           return;
         }
 
+        clearTimeout(entry.timer);
+        // A question with options (askUserToChoose) is answered with one of
+        // them; anything else, a cancel included, is no answer.
+        if (Array.isArray(entry.options)) {
+          ollamaToolRequests.delete(sessionId);
+          entry.resolve(
+            entry.options.includes(uiResponse?.value) ? uiResponse.value : "",
+          );
+          send(200, { ok: true });
+          return;
+        }
+
         const approved =
           typeof uiResponse.confirmed === "boolean"
             ? uiResponse.confirmed
             : false;
 
-        clearTimeout(entry.timer);
         // The client flags a decision it made on the user's behalf when their
         // prompt timed out, so the model is not told they refused.
         entry.resolve({
@@ -3757,6 +3947,7 @@ module.exports = function createChatDomain(deps) {
     "/api/chat/stream",
     "/api/chat",
     "/api/media/downloads",
+    "/api/media/preview-image",
   ]);
 
   async function handleRequest(ctx) {

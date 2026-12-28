@@ -202,7 +202,7 @@ async function fetchHtml(url, options = {}, redirectsLeft = MAX_REDIRECTS) {
 // this because it auto-follows redirects before we can inspect the target.
 async function fetchBinaryGuarded(
   url,
-  { timeout = 45000, redirectsLeft = MAX_REDIRECTS } = {},
+  { timeout = 45000, redirectsLeft = MAX_REDIRECTS, maxBytes = Infinity } = {},
 ) {
   const forbiddenError = forbiddenResearchUrlError(url);
   if (forbiddenError) throw new Error(forbiddenError);
@@ -225,6 +225,7 @@ async function fetchBinaryGuarded(
           return fetchBinaryGuarded(next, {
             timeout,
             redirectsLeft: redirectsLeft - 1,
+            maxBytes,
           })
             .then(resolve)
             .catch(reject);
@@ -233,7 +234,12 @@ async function fetchBinaryGuarded(
           return reject(new Error(`HTTP ${res.statusCode}`));
         }
         const chunks = [];
-        res.on("data", (c) => chunks.push(c));
+        let received = 0;
+        res.on("data", (c) => {
+          chunks.push(c);
+          received += c.length;
+          if (received > maxBytes) req.destroy(new Error("Too large"));
+        });
         res.on("end", () => resolve(Buffer.concat(chunks)));
         res.on("error", reject);
       },

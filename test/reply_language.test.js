@@ -103,6 +103,17 @@ test("the names and titles in a question do not decide its language", () => {
   }
 });
 
+test("an address in a short request is not one of its words", () => {
+  for (const [request, language] of [
+    ["descarga esto https://example.com/p/Photos", "Spanish"],
+    ["baja las fotos de https://example.com/p/the-old-man", "Spanish"],
+    ["save this https://example.com/el-sol-y-la-luna", "English"],
+    ["https://example.com/what-is-the-time", null],
+  ]) {
+    assert.strictEqual(questionLanguage(request), language, request);
+  }
+});
+
 test("a language known better than the words tell it is the one that counts", () => {
   const question = "claudiano poeta latino";
   assert.strictEqual(needsRewrite(question, FRENCH_ANSWER), null);

@@ -38,6 +38,7 @@ writePlugin(
 
 const {
   loadPlugins,
+  executePluginSkill,
   getPluginToolRules,
   getPluginSkillSnapshot,
   getPluginToolDefs,
@@ -75,4 +76,24 @@ test("rules follow the request's snapshot, and stay out of the tool schema", () 
       "parameters",
     ]);
   }
+});
+
+test("a reload takes the plugin's helper files with it", async () => {
+  const folder = path.join(pluginsDir, "helped");
+  fs.mkdirSync(folder, { recursive: true });
+  const helper = (answer) =>
+    fs.writeFileSync(
+      path.join(folder, "helper.js"),
+      `module.exports = ${JSON.stringify(answer)};`,
+    );
+  helper("old");
+  writePlugin(
+    "helped",
+    `[{ name: "say", description: "x", async execute() { return require("./helper.js"); } }]`,
+  );
+  loadPlugins();
+  assert.strictEqual(await executePluginSkill("say", {}), "old");
+  helper("new");
+  loadPlugins();
+  assert.strictEqual(await executePluginSkill("say", {}), "new");
 });

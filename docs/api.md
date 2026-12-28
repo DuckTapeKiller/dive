@@ -167,12 +167,13 @@ Cloud settings are returned redacted — keys are never sent back to the client.
 
 ## Notes and media
 
-| Method   | Path                                      | Purpose          |
-| -------- | ----------------------------------------- | ---------------- |
-| GET/POST | `/api/notes`                              | Notes content    |
-| POST     | `/api/notes/create`, `/rename`, `/delete` | Manage notes     |
-| GET      | `/api/notes/list`                         | List notes       |
-| GET      | `/api/media/downloads`                    | Downloaded media |
+| Method   | Path                                      | Purpose                                                                      |
+| -------- | ----------------------------------------- | ---------------------------------------------------------------------------- |
+| GET/POST | `/api/notes`                              | Notes content                                                                |
+| POST     | `/api/notes/create`, `/rename`, `/delete` | Manage notes                                                                 |
+| GET      | `/api/notes/list`                         | List notes                                                                   |
+| GET      | `/api/media/downloads`                    | Downloaded media                                                             |
+| GET      | `/api/media/preview-image?url=`           | A gallery picture whose site shows it to no other page; Dive's own page only |
 
 ## LanguageTool
 

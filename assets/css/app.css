@@ -907,6 +907,12 @@ textarea {
   opacity: 0.86;
   letter-spacing: 0.4px;
 }
+.side-download-reason {
+  margin-top: 4px;
+  opacity: 0.86;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .side-download-dot {
   width: 6px;
   height: 6px;

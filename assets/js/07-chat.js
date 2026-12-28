@@ -112,6 +112,8 @@ function historyTextForInternalCommand(content) {
   const mediaMatch = raw.match(/^\s*\/mediadownload\b\s*([\s\S]*)$/i);
   const match = galleryMatch || mediaMatch;
   if (!match) return content;
+  // Typed by a person, with an address: shown as typed.
+  if (!match[1].startsWith("{")) return content;
   try {
     const payload = JSON.parse(match[1]);
     const count = Array.isArray(payload?.selectedIndices)
@@ -271,33 +273,7 @@ async function sendMessage() {
   beginIsolatedTurn(runSession, runMode);
   if (runMode === "pi") ensurePiEventChannel();
 
-  let displayText = text;
-  if (/^\s*\/gallery-download\b/i.test(text)) {
-    try {
-      const selection = JSON.parse(
-        text.replace(/^\s*\/gallery-download\b\s*/i, ""),
-      );
-      const count = Array.isArray(selection.selectedIndices)
-        ? selection.selectedIndices.length
-        : 0;
-      displayText = `Download ${count} selected image${count === 1 ? "" : "s"}`;
-    } catch (_error) {
-      displayText = "Download selected gallery images";
-    }
-  } else if (/^\s*\/mediadownload\b/i.test(text)) {
-    try {
-      const selection = JSON.parse(
-        text.replace(/^\s*\/mediadownload\b\s*/i, ""),
-      );
-      const count = Array.isArray(selection.selectedIndices)
-        ? selection.selectedIndices.length
-        : 0;
-      const modeLabel = selection.mode === "video" ? "video" : "audio";
-      displayText = `Download ${count} selected ${modeLabel} ${count === 1 ? "entry" : "entries"}`;
-    } catch (_error) {
-      displayText = "Download selected media entries";
-    }
-  }
+  let displayText = historyTextForInternalCommand(text);
   let outgoingImages = null;
   // Storage form of the same attachments: URL refs, no base64, so the
   // conversation snapshot stays small while the images stay in history.

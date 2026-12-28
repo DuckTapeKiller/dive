@@ -2047,6 +2047,8 @@ function storedConversationMessageText(message) {
   const mediaMatch = raw.match(/^\s*\/mediadownload\b\s*([\s\S]*)$/i);
   const match = galleryMatch || mediaMatch;
   if (!match) return message;
+  // Typed by a person, with an address: shown as typed.
+  if (!match[1].startsWith("{")) return message;
   try {
     const payload = JSON.parse(match[1]);
     const count = Array.isArray(payload?.selectedIndices)

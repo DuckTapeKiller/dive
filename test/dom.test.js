@@ -947,6 +947,96 @@ test("side panel displays background download status", async () => {
   assert.equal(errors.length, 0);
 });
 
+test("a failed background download stays in the side panel with its reason", async () => {
+  const baseFetch = createFetchStub();
+  const { dom, errors } = createDom(async (url, options) =>
+    String(url).endsWith("/api/media/downloads")
+      ? jsonResponse({
+          jobs: [
+            {
+              id: "job-test",
+              label: "Download 1 selected video entry",
+              count: 1,
+              mediaType: "video",
+              status: "failed",
+              completedAt: Date.now() - 60_000,
+              reason: "example.com wants an account.",
+            },
+          ],
+        })
+      : baseFetch(url, options),
+  );
+  const list = dom.window.document.getElementById("sideDownloadList");
+  await waitFor(() => list.textContent.includes("1 video failed"));
+  assert.equal(
+    list.querySelector(".side-download-reason").textContent,
+    "example.com wants an account.",
+  );
+  assert.equal(errors.length, 0);
+});
+
+test("a tool's question shows its options, and the one picked is sent", async () => {
+  const sent = [];
+  const stream = [
+    {
+      type: "needs_ui",
+      sessionId: "tool_question_1",
+      request: {
+        method: "select",
+        title: "Sign in to example.com",
+        message: "First line.\n\nSecond line.",
+        options: ["Firefox", "Not now"],
+        waitsForAnswer: true,
+      },
+    },
+    { type: "done", response: "Saved." },
+  ]
+    .map((event) => `${JSON.stringify(event)}\n`)
+    .join("");
+  const stub = createFetchStub();
+  const { dom, errors } = createDom(async (url, options) => {
+    if (String(url).endsWith("/api/chat/stream")) return new Response(stream);
+    if (String(url).endsWith("/api/ollama/tool-respond")) {
+      sent.push(JSON.parse(options.body));
+      return jsonResponse({ ok: true });
+    }
+    return stub(url, options);
+  });
+  const { window } = dom;
+  window.TextDecoder = TextDecoder;
+  await waitFor(
+    () =>
+      window.document.getElementById("app-version-label").textContent ===
+      "1.0.5",
+  );
+  const turn = window.runOllamaStreamConversation(
+    "hello",
+    "a-model",
+    [],
+    null,
+    "",
+    new window.AbortController().signal,
+  );
+  const buttons = () => [
+    ...window.document.querySelectorAll("#piPermissionOptions button"),
+  ];
+  await waitFor(() => buttons().length === 2);
+  assert.deepStrictEqual(
+    buttons().map(({ textContent }) => textContent),
+    ["Firefox", "Not now"],
+  );
+  const message = window.document.getElementById("piPermissionMessage");
+  assert.equal(message.textContent, "First line.\n\nSecond line.");
+  // No countdown: nothing answers in the user's place.
+  const countdown = window.document.getElementById("piPermissionCountdown");
+  assert.equal(countdown.textContent, "");
+  buttons()[0].click();
+  assert.equal(await turn, "Saved.");
+  assert.equal(sent[0].sessionId, "tool_question_1");
+  assert.equal(sent[0].uiResponse.value, "Firefox");
+  assert.deepStrictEqual(errors, []);
+});
+
 test("embedding model discovery retries and preserves an explicit Custom choice", async () => {
   const model = "text-embedding-nomic-embed-text-v2-moe";
   const baseFetch = createFetchStub();
@@ -2268,5 +2358,35 @@ test("an answer that comes too late does not end the chat", async () => {
   }
   assert.strictEqual((await answerWith(200)).notices.length, 0);
   await assert.rejects(answerWith(500), /the reason/);
+  assert.deepStrictEqual(errors, []);
+});
+
+test("a gallery picture that cannot be shown directly is asked of Dive", async () => {
+  const { dom, errors } = createDom();
+  const { window } = dom;
+  await waitFor(
+    () =>
+      window.document.getElementById("app-version-label").textContent ===
+      "1.0.5",
+  );
+  const url = "https://example.com/photo.jpg?a=1&b=2";
+  window.addThinking().setGalleryPreview({
+    previewId: "p",
+    candidates: [{ index: 1, displayName: "photo", url }],
+  });
+  const image = window.document.querySelector(".gallery-preview-image");
+  assert.strictEqual(image.src, url);
+  image.dispatchEvent(new window.Event("error"));
+  assert.strictEqual(
+    image.getAttribute("src"),
+    `/api/media/preview-image?url=${encodeURIComponent(url)}`,
+  );
+  assert.ok(image.isConnected);
+  image.dispatchEvent(new window.Event("error"));
+  assert.ok(!image.isConnected);
+  assert.strictEqual(
+    window.document.querySelector(".gallery-preview-unavailable").textContent,
+    "Preview unavailable",
+  );
   assert.deepStrictEqual(errors, []);
 });

@@ -53,6 +53,7 @@ const {
 ├── skill-paths.json          extra Agent Skills folders
 ├── sandbox.json              sandbox policy
 ├── book-search.json          book search providers
+├── download-sign-in.json     browsers whose sign-in downloads may use
 ├── web-search-settings.json  web search backends
 ├── notes.json                notes index
 ├── prompts.json              prompt library

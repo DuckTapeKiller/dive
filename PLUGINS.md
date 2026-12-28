@@ -96,6 +96,8 @@ module.exports = {
 - `execute(args, context)` receives `context.dataDir` (the `~/dive` data
   directory) among other fields; treat everything else as internal.
 - `context.renderPage(url)` renders a page in Dive's own browser engine and resolves to `{ ok, url, title, html }` or `{ ok: false, error }`: for pages that draw their content with JavaScript or refuse a plain download. It needs the desktop app; elsewhere it answers `{ ok: false }` at once.
+- `context.askUser({ title, message, options })` shows the user a question with up to twelve buttons while the tool runs, and resolves to the option they pick, or `""` for none. Use it for what only the user can decide, instead of asking the model to ask. It is absent where nobody can answer, such as a download that goes on in the background, so check that it is a function.
+- `context.handOver(name, args)` passes the request on to another plugin's tool: Dive runs it, with its own approval, as soon as this tool has answered, and the model gets both answers. It returns `true` when Dive will do so and `false` when that tool is missing or turned off. It works once per call. Use it when the tool finds out that another one is the right one: it does not depend on the model, and works after a slash command, where the model cannot call tools.
 - Keep `rule` for actions the model might otherwise refuse or answer in words (downloading, saving, converting). A rule on every tool drowns the ones that matter.
 - Publish a plugin as a GitHub repository with `index.js` (and `plugin.json`) at its top, and users can add it from Settings → Tools → External tools → ADD FROM GITHUB and update it there with CHECK FOR UPDATES, without a new Dive. Raise `version` in both files with every change: it is what the update shows.
 

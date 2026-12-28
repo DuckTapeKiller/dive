@@ -97,3 +97,11 @@ out gets the same gate as the built-in path.
 
 Plugin tools are **not** eligible for the composer launcher; that allowlist is
 fixed and built-in only.
+
+## Questions and passing a request on
+
+`context.askUser({ title, message, options })` puts a question to the user while the tool runs, in the approval dialog but without its time limit (`askUserToChoose` in `routes/chat.js`). `context.handOver(name, args)` has Dive run another plugin's tool as soon as this one has answered, as a step of its own and with its own approval. It works once per call, so two tools cannot send a request round in circles.
+
+Neither is left to the model, because a small one passed questions on wrongly or not at all, said that a video had been downloaded when it had only been told which tool does that, and has no tools to call after a typed command. A download that goes on in the background has neither.
+
+The yt-dlp and gallery-dl plugins use both. When a site refuses visitors, the user is asked in which browser they are signed in to it. An address with only photos goes from yt-dlp to gallery-dl, and one with only a video the other way. `test/tool_question.test.js` covers the questions and the hand-over.

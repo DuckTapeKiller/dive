@@ -22,7 +22,7 @@ const MARKERS = {
   English:
     /\b(the|and|what|how|which|who|whom|when|where|why|my|is|are|was|were|of|to|about|does|did|do|show|tell|write|find|search|this|that|there|many|from|in|on|an|it|for|with|please|explain|give|me|old|time|wrote|written|his|her|their|would|could|should|have|has|had|been|be|which|than|then|you|your|we|our|they|them|its|into|over|after|before|because|also|but|or|not|only|very|between|download|save|picture|pictures|episodes|by|if|at|more|most|these|those|him|himself|herself|themselves|such|some|any|other|another|own|same|both|each|being|can|may|might|must|shall|through|during|against|under|while|until|since|didn't|didnt|doesn't|doesnt|don't|dont|think|thought|say|says|said|mean|means|happen|happens|happened|read|book|summary|summarise|summarize)\b/gi,
   Spanish:
-    /[¿¡ñ]|\b(qué|cómo|cuál|cuáles|cuántos|cuántas|cuántos|cuándo|dónde|quién|quiénes|según|mis|sobre|el|los|las|del|es|son|para|con|una|por|está|están|estaba|hay|tengo|esta|este|estos|estas|y|años|año|tenía|tenia|cuando|escribió|escribio|hora|también|pero|muy|como|fue|era|ha|han|su|sus|al|lo|nos|les|le|ese|esa|eso|dame|busca|explica|resume|cuantos|cuanto|dime|puedo|puede|ver|aquí|aqui|imágenes|imagenes|descargar|usa|quiero|necesito|hazme|muéstrame|dónde|qué|cómo|descarga|descárgame|descargame|bájame|bajame|imagen|episodios|guárdame|guardame|cual|cuales|quien|quienes|donde|segun|más|ya|unos|unas|otro|otra|otros|otras|mismo|misma|mismos|mismas|hasta|aunque|sino|tiene|tienen|hace|hizo|hacía|hacia|había|habia|habían|habian|eran|fueron|dijo|decía|decia|podría|podria|pueden|resumen|resúmeme|resumeme|explícame|explicame|háblame|hablame|cuéntame|cuentame)\b/giu,
+    /[¿¡ñ]|\b(qué|cómo|cuál|cuáles|cuántos|cuántas|cuántos|cuándo|dónde|quién|quiénes|según|mis|sobre|el|los|las|del|es|son|para|con|una|por|está|están|estaba|hay|tengo|esta|este|estos|estas|y|años|año|tenía|tenia|cuando|escribió|escribio|hora|también|pero|muy|como|fue|era|ha|han|su|sus|al|lo|nos|les|le|ese|esa|eso|dame|busca|explica|resume|cuantos|cuanto|dime|puedo|puede|ver|aquí|aqui|imágenes|imagenes|descargar|usa|quiero|necesito|hazme|muéstrame|dónde|qué|cómo|descarga|descárgame|descargame|bájame|bajame|imagen|episodios|guárdame|guardame|esto|baja|bajar|cual|cuales|quien|quienes|donde|segun|más|ya|unos|unas|otro|otra|otros|otras|mismo|misma|mismos|mismas|hasta|aunque|sino|tiene|tienen|hace|hizo|hacía|hacia|había|habia|habían|habian|eran|fueron|dijo|decía|decia|podría|podria|pueden|resumen|resúmeme|resumeme|explícame|explicame|háblame|hablame|cuéntame|cuentame)\b/giu,
   French:
     /\b(le|les|des|du|une|est|sont|était|étaient|avait|avaient|il|elle|ils|elles|nous|vous|je|tu|pas|pour|avec|dans|sur|qui|lorsqu|lorsque|quand|ans|heure|cette|ces|aux|au|où|été|être|fait|très|mais|ou|aussi|leur|leurs|son|sa|ses|ce|ça|c'est|qu'il|n'est|actuelle|écrit|écrivit)\b/giu,
   Portuguese:
@@ -100,9 +100,10 @@ const NAMES =
   /(?<=[\p{L}\p{N}][,;:]? )\p{Lu}[\p{L}\p{N}'’-]*(?:(?: \p{Ll}{1,3}){0,3} \p{Lu}[\p{L}\p{N}'’-]*)*/gu;
 
 // Without the names one word can be all there is ("summarise", "resúmeme"). An
-// article alone is not enough: "The Road" is no question in English.
+// article alone is not enough: "The Road" is no question in English. An address
+// is no word at all: "descarga esto https://…" has two.
 function plainWordsLanguage(text) {
-  const plain = text.replace(NAMES, " ");
+  const plain = text.replace(/https?:\/\/\S+/g, " ").replace(NAMES, " ");
   const named = detectLanguage(plain);
   if (named || plain.trim().split(/\s+/).length > 2) return named;
   const long = plain.match(/\p{L}{5,}/gu)?.join(" ") || "";

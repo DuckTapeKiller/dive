@@ -99,8 +99,16 @@ function loadOnePlugin(entryPath, fallbackName) {
         return plugin;
       }
     }
-    // Fresh require on every reload.
+    // Fresh require on every reload, the plugin's own helper files included:
+    // an update that changed one of them ran with the old copy until Dive was
+    // restarted.
     delete require.cache[require.resolve(modulePath)];
+    if (modulePath !== entryPath) {
+      const folder = fs.realpathSync(entryPath) + path.sep;
+      for (const cached of Object.keys(require.cache)) {
+        if (cached.startsWith(folder)) delete require.cache[cached];
+      }
+    }
     const mod = require(modulePath);
     if (!mod || typeof mod !== "object") {
       plugin.error = "module.exports is not an object";
@@ -292,7 +300,21 @@ function getPluginCommandSnapshot() {
 // denylist: internal request state (the mode's skill snapshots, the MCP
 // session, the lease release hook) must stay server-side, and a field added to
 // the skill context later must not start leaking to plugins by default.
-const PLUGIN_CONTEXT_KEYS = ["dataDir", "mode", "allowShellCommand"];
+//
+// `askUser({ title, message, options })` shows the user a question while the
+// tool runs and resolves to the option they pick, or "" for no answer. It is
+// absent where nobody can answer: a download that goes on in the background.
+//
+// `handOver(name, args)` passes the request on to another plugin's tool, which
+// Dive runs once this one has answered. It returns false when that tool is not
+// there or turned off.
+const PLUGIN_CONTEXT_KEYS = [
+  "dataDir",
+  "mode",
+  "allowShellCommand",
+  "askUser",
+  "handOver",
+];
 
 async function executePluginSkill(name, args, context = {}) {
   // When a request supplies a snapshot, a plugin that was installed globally

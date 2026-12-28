@@ -226,3 +226,34 @@ test("built-in commands keep their own argument mapping", () => {
     expression: "2+2",
   });
 });
+
+test("the download commands take a selection or an address", () => {
+  const args = (skillName, input) =>
+    JSON.parse(
+      buildForcedSkillToolCall({
+        type: "skill",
+        name: "get",
+        skillName,
+        input,
+      }).function.arguments,
+    );
+  const media = "download_media_with_ytdlp";
+  const images = "download_images_with_gallery_dl";
+  const selection = { previewId: "x", selectedIndices: [1] };
+  assert.deepEqual(args(media, JSON.stringify(selection)), selection);
+  assert.deepEqual(args(media, "https://example.com/video/1"), {
+    urls: ["https://example.com/video/1"],
+  });
+  assert.deepEqual(args(media, "vídeo https://a.com/1 https://b.com/audio"), {
+    urls: ["https://a.com/1", "https://b.com/audio"],
+    mode: "video",
+  });
+  assert.deepEqual(args(media, "https://a.com/1 audio"), {
+    urls: ["https://a.com/1"],
+    mode: "audio",
+  });
+  assert.deepEqual(args(images, "https://a.com/1 video"), {
+    urls: ["https://a.com/1"],
+  });
+  assert.throws(() => args(media, "that reel"), /needs a web address/);
+});

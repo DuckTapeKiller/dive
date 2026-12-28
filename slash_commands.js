@@ -267,24 +267,12 @@ function buildForcedSkillToolCall(command, pluginSkills = null) {
       args = { command: requiredInput(input, command.name) };
       break;
     case "download_images_with_gallery_dl":
-      try {
-        args = JSON.parse(requiredInput(input, command.name));
-      } catch (_error) {
-        throw new Error(`/${command.name} requires a JSON gallery selection.`);
-      }
-      if (!args || typeof args !== "object" || Array.isArray(args)) {
-        throw new Error(`/${command.name} requires a JSON gallery selection.`);
-      }
-      break;
     case "download_media_with_ytdlp":
-      try {
-        args = JSON.parse(requiredInput(input, command.name));
-      } catch (_error) {
-        throw new Error(`/${command.name} requires a JSON media selection.`);
-      }
-      if (!args || typeof args !== "object" || Array.isArray(args)) {
-        throw new Error(`/${command.name} requires a JSON media selection.`);
-      }
+      args = downloadArguments(
+        requiredInput(input, command.name),
+        command.name,
+        command.skillName === "download_media_with_ytdlp",
+      );
       break;
     default: {
       const pluginSkill = Array.isArray(pluginSkills)
@@ -306,6 +294,24 @@ function buildForcedSkillToolCall(command, pluginSkills = null) {
       arguments: JSON.stringify(args),
     },
   };
+}
+
+// The panels send what was selected as JSON; a person types an address, with
+// "audio" or "video" next to it if they want.
+function downloadArguments(text, commandName, takesMode) {
+  try {
+    const args = JSON.parse(text);
+    if (args && typeof args === "object" && !Array.isArray(args)) return args;
+  } catch (_error) {
+    // Typed by a person.
+  }
+  const address = /https?:\/\/[^\s<>"']+/gi;
+  const urls = text.match(address);
+  if (!urls) throw new Error(`/${commandName} needs a web address.`);
+  const mode = /\b(?:(audio)|v[ií]deos?)\b/i.exec(text.replace(address, " "));
+  return takesMode && mode
+    ? { urls, mode: mode[1] ? "audio" : "video" }
+    : { urls };
 }
 
 function isDatabaseSlashCommand(command) {

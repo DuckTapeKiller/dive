@@ -323,13 +323,14 @@ async function refreshSideDownloads() {
     const res = await fetch(apiUrl("/api/media/downloads"));
     const payload = await readJsonResponse(res, "Load download status");
     const now = Date.now();
+    // A failure stays, with its reason, for as long as the server keeps it (five
+    // minutes): it is the only place where it is told.
     const jobs = (Array.isArray(payload?.jobs) ? payload.jobs : []).filter(
       (job) =>
         job &&
         (job.status === "running" ||
-          (job.completedAt &&
-            now - Number(job.completedAt) <
-              (job.status === "failed" ? 6000 : 4000))),
+          job.status === "failed" ||
+          (job.completedAt && now - Number(job.completedAt) < 4000)),
     );
     list.replaceChildren();
     section.hidden = jobs.length === 0;
@@ -347,6 +348,12 @@ async function refreshSideDownloads() {
         status.textContent = compactDownloadStatus(job);
       }
       item.appendChild(status);
+      if (job.status === "failed" && job.reason) {
+        const reason = document.createElement("div");
+        reason.className = "side-download-reason";
+        reason.textContent = job.reason;
+        item.appendChild(reason);
+      }
       list.appendChild(item);
     }
     if (sideDownloadsTimer) {
@@ -1330,6 +1337,8 @@ function compactInternalSelectionText(text) {
   const mediaMatch = raw.match(/^\s*\/mediadownload\b\s*([\s\S]*)$/i);
   const match = galleryMatch || mediaMatch;
   if (!match) return text;
+  // Typed by a person, with an address: shown as typed.
+  if (!match[1].startsWith("{")) return text;
   try {
     const payload = JSON.parse(match[1]);
     const count = Array.isArray(payload?.selectedIndices)
@@ -1808,21 +1817,26 @@ function addThinking(initialSnapshot = {}) {
           image.className = "gallery-preview-image";
           // A thumbnail when the plugin has one: the full image can be tens of
           // megapixels, too heavy to draw dozens of in a panel.
-          image.src = item.thumbnailUrl || item.url;
+          const address = item.thumbnailUrl || item.url;
+          image.src = address;
           image.alt = item.displayName || `Image ${item.index}`;
           image.loading = "lazy";
           image.referrerPolicy = "no-referrer";
-          image.addEventListener(
-            "error",
-            () => {
-              image.remove();
-              const unavailable = document.createElement("span");
-              unavailable.className = "gallery-preview-unavailable";
-              unavailable.textContent = "Preview unavailable";
-              imageFrame.appendChild(unavailable);
-            },
-            { once: true },
-          );
+          let askedDive = false;
+          image.addEventListener("error", () => {
+            // Some sites let no other page show their pictures. Dive's server
+            // can still fetch them.
+            if (!askedDive) {
+              askedDive = true;
+              image.src = `/api/media/preview-image?url=${encodeURIComponent(address)}`;
+              return;
+            }
+            image.remove();
+            const unavailable = document.createElement("span");
+            unavailable.className = "gallery-preview-unavailable";
+            unavailable.textContent = "Preview unavailable";
+            imageFrame.appendChild(unavailable);
+          });
           imageFrame.appendChild(image);
         } else {
           const unavailable = document.createElement("span");
@@ -2034,7 +2048,7 @@ function addThinking(initialSnapshot = {}) {
       const formatDuration = (item) => {
         if (item.duration) return String(item.duration);
         const seconds = Number(item.durationSeconds);
-        if (!Number.isFinite(seconds) || seconds < 0)
+        if (!Number.isFinite(seconds) || seconds <= 0)
           return "Duration unavailable";
         const total = Math.round(seconds);
         const hours = Math.floor(total / 3600);

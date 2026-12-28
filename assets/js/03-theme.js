@@ -3197,7 +3197,7 @@ function askPiPermission(request, signal) {
     // along in every mode as the way back to a dismissed prompt.
     piPermissionBtn.style.display = "";
     renderAndOpenPiPermissionModal(request);
-    schedulePiPermissionDecisionTimeout();
+    if (!request.waitsForAnswer) schedulePiPermissionDecisionTimeout();
   });
 }
 
