@@ -27,6 +27,7 @@ const {
   searchLibrary,
 } = require("../library/store");
 const {
+  bestPart,
   parseVersions,
   questionVersions,
   translationPrompt,
@@ -881,7 +882,8 @@ test("a pasted text does not drown the question that comes with it", async (t) =
     assert.deepStrictEqual(report.authors, ["Carl Gustav Jung"]);
     assert.match(passages[0].text, /fascism/i);
     // The model is shown both ends of the message, not all of it.
-    assert.strictEqual(asked.length, 2);
+    assert.strictEqual(asked.length, 3);
+    assert.ok(asked[2].length < 1000, `${asked[2].length} characters`);
     assert.ok(asked[0].includes(question));
     assert.ok(asked[0].length < 2500, `${asked[0].length} characters`);
   }
@@ -905,7 +907,7 @@ test("a question about a pasted text is searched with what the text is about", a
       limit: 3,
     },
   );
-  assert.strictEqual(asked.length, 3);
+  assert.strictEqual(asked.length, 4);
   assert.match(asked[1], /The text is about fascism\./);
   assert.match(asked[1], /Would Jung agree with this\?/);
   assert.match(passages[0].text, /fascism/i);
@@ -924,6 +926,68 @@ test("a pasted text that comes from the library is recognised", async (t) => {
     const passages = await searchLibrary(message, { complete, limit: 3 });
     assert.deepStrictEqual(titles(passages), [title, title, title]);
   }
+});
+
+test("the words of a right answer choose the later places, not the first ones", async (t) => {
+  if (ready) return t.skip(ready);
+  const question = "What did Jung think of fascism?";
+  const search = async (limit, words) => {
+    const { passages } = await retrieveFromLibrary(question, {
+      limit,
+      complete: async ([{ content }]) =>
+        content.includes("Which names and words")
+          ? words
+          : JSON.stringify({ en: question, es: TRANSLATIONS[question] }),
+    });
+    return passages;
+  };
+  const all = await search(40, "");
+  const usual = all.slice(0, 6);
+  // The next passage with a word that no other one has.
+  const words = (passage) => new Set(passage.text.match(/\p{L}{7,}/gu) || []);
+  const [wanted, word] = all.slice(6).flatMap((passage) =>
+    Array.from(words(passage))
+      .filter((one) => all.every((p) => p === passage || !words(p).has(one)))
+      .slice(0, 1)
+      .map((one) => [passage, one]),
+  )[0];
+  const chosen = await search(6, `English: ${word}\nSpanish: ${word}`);
+  const ids = (passages) => passages.map(({ chunkId }) => chunkId);
+  assert.ok(!ids(usual).includes(wanted.chunkId));
+  assert.ok(ids(chosen).includes(wanted.chunkId), word);
+  assert.deepStrictEqual(ids(chosen).slice(0, 2), ids(usual).slice(0, 2));
+});
+
+test("the closest passages are given whole, the later ones in part", async (t) => {
+  if (ready) return t.skip(ready);
+  const { passages } = await retrieveFromLibrary("fascismo Jung", { limit: 6 });
+  assert.deepStrictEqual(
+    passages.map((passage) => "extract" in passage),
+    [false, false, true, true, true, true],
+  );
+});
+
+test("a model that cannot tell the words of an answer does not stop the search", async (t) => {
+  if (ready) return t.skip(ready);
+  const question = "What did Jung think of fascism?";
+  const passages = await searchLibrary(question, {
+    limit: 3,
+    complete: async ([{ content }]) => {
+      if (content.includes("Which names and words")) throw new Error("busy");
+      return JSON.stringify({ en: question, es: TRANSLATIONS[question] });
+    },
+  });
+  assert.match(passages[0].text, /fascism/i);
+});
+
+test("the part of a passage closest to the question is taken with its neighbours", () => {
+  const parts = ["a".repeat(500), "b".repeat(500), "c".repeat(500), "d"];
+  assert.strictEqual(
+    bestPart(parts, [0.1, 0.9, 0.3, 0], 1100),
+    `…\n${parts[1]}\n${parts[2]}\n${parts[3]}`,
+  );
+  assert.strictEqual(bestPart(parts, [0.9, 0.1, 0, 0], 600), `${parts[0]}\n…`);
+  assert.strictEqual(bestPart(["all of it"], [0], 5), "all of it");
 });
 
 test("a result holds the passage and nothing of the search's own work", async (t) => {
@@ -959,7 +1023,9 @@ test("a follow-up is searched with what it refers to", async (t) => {
       return '{"en": "What was the childhood of Jung?", "es": "¿Cómo fue la infancia de Jung?"}';
     },
   });
-  assert.strictEqual(asked.length, 2);
+  assert.strictEqual(asked.length, 3);
+  // The words of an answer are asked for with the question made whole.
+  assert.match(asked[2], /^Question: What was the childhood of Jung\?\n/);
   assert.match(asked[0], /What did Jung think of fascism\?/);
   assert.match(asked[0], /And his childhood\?/);
   assert.match(asked[0], /He called it an archetype\./);

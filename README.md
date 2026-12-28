@@ -4,7 +4,7 @@
 
 ## A Local-First Chat & Agent Interface for LM Studio, Ollama, Pi, llama.cpp, and Cloud Models
 
-**Version 5.0.20**
+**Version 5.0.21**
 
 Dive is a local-first desktop app (and web UI) with a flat, brutalist interface for working with local AI backends, terminal-grade agents, and — optionally — your own cloud API keys. The server and app run entirely on your machine; local modes need no internet at all.
 
@@ -86,6 +86,7 @@ Build a private SQLite index over Calibre EPUB folders and TXT/Markdown notes, t
 - **Ask in one language, find in another**: the question is put into the main languages of your library (English, Spanish, French, Portuguese, Italian or German), so one asked in English also finds the answer in a Spanish book.
 - **Ask about a place in a book**: how it ends, how it begins or what happens in one of its chapters is answered from those very pages.
 - Hybrid retrieval: semantic vectors (int8-quantized, local embedding model via LM Studio/Ollama) and a word index, weighed together for every question; the best passages are read a second time before they reach the model, and [a reranker](docs/library.md#a-reranker) can put them in a better order if you add one.
+- **Numbered sources**: wherever an answer names one of your books, the number of that book in the list of sources follows. Dive finds the number from the name; the model does not write it.
 - Per-mode **Database Context** toggle (also in the side panel), a per-mode **book filter** (restrict answers to up to 10 books), `/db` for database-only answers.
 - Long index jobs survive restarts (auto-resume), report progress live, and log embedding errors to `~/dive/library-index-errors.jsonl`.
 

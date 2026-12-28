@@ -952,6 +952,26 @@ test("library context does not expose local paths or bracket citation instructio
   assert.match(context, /According to Apolodoro's Biblioteca/i);
 });
 
+test("the model is given the best part of a passage without the numbers of its notes", () => {
+  const context = buildLibraryContext([
+    {
+      title: "Works",
+      author: "Hesiod",
+      sourceType: "book",
+      heading: "Notes",
+      text: "All of the passage.",
+      extract: "<< [137] The Gorgons[62] were three. In [1848] nobody knew.",
+    },
+  ]);
+  // A chapter would be taken for a book.
+  assert.match(context, /Work: Works by Hesiod\nText:\n/);
+  assert.doesNotMatch(context, /Notes/);
+  assert.match(context, /The Gorgons were three\. In \[1848\] nobody knew\./);
+  assert.doesNotMatch(context, /All of the passage|\[137\]|<</);
+  const note = { title: "Code", sourceType: "markdown", text: "x = rows[12];" };
+  assert.match(buildLibraryContext([note]), /x = rows\[12\];/);
+});
+
 test("source collection skips Calibre sidecar files", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ollama-pi-chat-store-"));
   try {

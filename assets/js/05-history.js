@@ -553,9 +553,11 @@ function buildSessionMarkdown() {
     // Sources section below already carries those links; with nothing to
     // replace it, the list stays in the prose rather than being lost.
     const shown = stripSkillCallsForDisplay(msg.content);
-    const content = (
-      sources.length ? stripSourceCitations(shown) : shown
-    ).trim();
+    const content = numberNamedSources(
+      (sources.length ? stripSourceCitations(shown) : shown).trim(),
+      sources,
+      (number) => `[${number}]`,
+    );
     if (content) lines.push(content, "");
 
     if (metadata.thinking && metadata.thinking.trim()) {
@@ -1255,6 +1257,155 @@ function renderResearchCandidateButtons(div) {
   return count;
 }
 
+// The answer names its sources in words, and the list below it numbers them.
+// These put the two together: wherever a source is named, its number follows.
+// The number comes from the name and never from the model, so it cannot point
+// to another source than the one the sentence names.
+
+// Same length as the text, without accents or capitals.
+function foldForNames(text) {
+  return Array.from(String(text || ""), (char) => {
+    const plain = char.normalize("NFD")[0].toLowerCase();
+    return plain.length === char.length ? plain : char;
+  }).join("");
+}
+
+const LEADING_ARTICLE_RE = /^(?:the|an?|el|la|los|las|una?|unos|unas)\s+/;
+const NO_AUTHOR_RE =
+  /^(?:varios(?: autores)?|various(?: authors)?|vv\.? ?aa\.?|an[oó]nimo|anonymous|unknown|desconocido)$/i;
+
+// What each source may be called: titles before authors, so that an author next
+// to a book gets no second number, and the longest names first.
+function sourceNames(sources) {
+  const names = new Map();
+  const add = (name, number, kind) => {
+    const key = foldForNames(name)
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(LEADING_ARTICLE_RE, "");
+    if (key.length < 3) return;
+    const entry = names.get(key) || {
+      key,
+      kind,
+      numbers: new Set(),
+      written: new Set(),
+    };
+    entry.numbers.add(number);
+    entry.written.add(name.trim());
+    names.set(key, entry);
+  };
+  sources.forEach(({ title, author }, index) => {
+    const whole = String(title || "");
+    add(whole, index + 1, "title");
+    // Answers often leave the subtitle out.
+    const [main] = whole.split(/\s*[:(]\s*|\s+[-–—]\s+/);
+    if (main !== whole && main.trim().includes(" ")) {
+      add(main, index + 1, "title");
+    }
+    const writer = String(author || "").trim();
+    if (writer.includes(" ") && !NO_AUTHOR_RE.test(writer)) {
+      add(writer, index + 1, "author");
+    }
+  });
+  return Array.from(names.values()).sort(
+    (a, b) =>
+      (a.kind === "author") - (b.kind === "author") ||
+      b.key.length - a.key.length,
+  );
+}
+
+function numberNamedSources(text, sources, write) {
+  const value = String(text || "");
+  if (!value || !Array.isArray(sources) || !sources.length) return value;
+  const folded = foldForNames(value);
+  const taken = [];
+  const isTaken = (from, to) => taken.some(([a, b]) => from < b && to > a);
+  // Code, links and addresses stay as they are.
+  const untouched =
+    /(`{3,}|~{3,})[\s\S]*?(?:\1|$)|`[^`\n]*`|!?\[[^\]\n]*\]\([^)\n]*\)|https?:\/\/\S+|<[^>\n]+>/g;
+  for (const match of value.matchAll(untouched)) {
+    taken.push([match.index, match.index + match[0].length]);
+  }
+  const marks = [];
+  const lineOf = (at) => value.lastIndexOf("\n", at - 1);
+  for (const { key, kind, numbers, written } of sourceNames(sources)) {
+    const pattern = key
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/ /g, "\\s+");
+    const named = new RegExp(
+      `(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`,
+      "gu",
+    );
+    for (const match of folded.matchAll(named)) {
+      const from = match.index;
+      let to = from + match[0].length;
+      if (isTaken(from, to)) continue;
+      // "Politics" and "Greek mythology" may be titles or words: a single word
+      // is only a title when it is marked as one, and several words when they
+      // are marked or start with a capital.
+      const before = value
+        .slice(0, from)
+        .replace(/(?:the|an?|el|la|los|las|una?|unos|unas)\s+$/i, "");
+      const after = value.slice(to);
+      const opened = /[*_"“”«‘'([]$/.test(before);
+      // "*Biblioteca por Apolodoro*", "[Politics by Aristotle]"
+      const marked =
+        opened &&
+        (/^[*_"“”»’',.;:)\]]/.test(after) ||
+          /^,? (?:by|por|de)\s+\p{Lu}/u.test(after));
+      const article = value.slice(before.length, from);
+      // "The Outsider" is a title too: both of its words have their capital.
+      const capital =
+        /^\p{Lu}|^\p{N}/u.test(value[from]) &&
+        (key.includes(" ") ||
+          (article !== "" && written.has(article + value.slice(from, to))));
+      if (!marked && !capital) continue;
+      taken.push([from, to]);
+      // An author's name needs no number next to that of the book, and says
+      // nothing when several of the sources are theirs.
+      const line = lineOf(from);
+      if (kind === "author") {
+        if (numbers.size > 1) continue;
+        const [number] = numbers;
+        if (marks.some((m) => m.line === line && m.numbers.has(number))) {
+          continue;
+        }
+      }
+      to += /^[*_"“”»’']*/.exec(value.slice(to))[0].length;
+      marks.push({ at: to, line, numbers });
+    }
+  }
+  return marks
+    .sort((a, b) => b.at - a.at)
+    .reduce(
+      (result, { at, numbers }) =>
+        result.slice(0, at) +
+        Array.from(numbers, write).join("") +
+        result.slice(at),
+      value,
+    );
+}
+
+// A click on a number shows which source it is.
+function linkSourceNumbers(div) {
+  div.querySelectorAll("button.source-number").forEach((button) => {
+    const pill = () =>
+      div.querySelectorAll(".sources-list .source-pill")[
+        Number(button.textContent) - 1
+      ];
+    const name = pill()?.textContent.trim();
+    if (!name) return;
+    button.title = name;
+    button.setAttribute("aria-label", `Source ${name}`);
+    button.addEventListener("click", () => {
+      const target = pill();
+      if (!target) return;
+      target.scrollIntoView?.({ block: "center" });
+      target.focus();
+    });
+  });
+}
+
 function renderAssistantMessage(div, text, librarySources) {
   if (!div) return;
   const cleanText = stripSourceCitations(stripSkillCallsForDisplay(text));
@@ -1266,13 +1417,20 @@ function renderAssistantMessage(div, text, librarySources) {
   }
   const sourceResults = readLibrarySourcesFromMessage(div);
 
-  let finalText = cleanText;
+  const finalText = cleanText;
 
   if (typeof marked !== "undefined" && typeof DOMPurify !== "undefined") {
-    div.innerHTML = DOMPurify.sanitize(marked.parse(finalText));
+    const numbered = numberNamedSources(
+      finalText,
+      sourceResults,
+      (number) =>
+        `<sup><button type="button" class="source-number">${number}</button></sup>`,
+    );
+    div.innerHTML = DOMPurify.sanitize(marked.parse(numbered));
     renderResearchCandidateButtons(div);
     forceLinksToNewTab(div);
     renderLibrarySources(div, sourceResults);
+    linkSourceNumbers(div);
 
     // Add copy buttons to code blocks
     div.querySelectorAll("pre").forEach((pre) => {

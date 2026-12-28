@@ -3499,6 +3499,17 @@ a:hover {
     0 0 3px var(--accent),
     0 0 10px var(--accent);
 }
+.source-number {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: bold;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .library-sources-container {
   margin-top: 12px;
   padding-top: 12px;

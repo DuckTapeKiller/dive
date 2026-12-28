@@ -1,6 +1,6 @@
 {
   "name": "dive-desktop",
-  "version": "5.0.20",
+  "version": "5.0.21",
   "private": true,
   "engines": {
     "node": ">=20.0.0"

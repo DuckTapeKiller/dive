@@ -13,6 +13,8 @@
 //     passage only covers its beginning and its end.
 //  6. With a reranker, the best of these are read by it as well.
 //  7. Repeated text is dropped and one book is kept from crowding out others.
+//     After the first places, passages with words that a right answer probably
+//     has are preferred.
 //  8. When the question is about the end of a book, its beginning or one of its
 //     chapters, pages from there come first.
 //
@@ -88,9 +90,20 @@ const PLACE_SHARE = 2 / 3;
 
 const SECOND_READING = 40;
 const STRETCH_CHARS = 700;
+// How much the model is given of the passages after the first ones: what is
+// closest to the question and what stands around it. Small models lose the
+// answer in a long text. Shortening the first ones too loses the sentence that
+// answers in one question out of eight; this way none was lost.
+const EXTRACT_CHARS = 1400;
 // How many of the best a reranker reads, and what its marks count.
 const MARKED = 20;
 const MARK_WEIGHT = 0.5;
+// The words a right answer probably has decide about the places after the first
+// ones, which belong to the passages closest to the question. Measured: on every
+// place they push the one right passage down, on these they do no harm.
+const FIRST_SHARE = 1 / 3;
+const EXPECTED_WEIGHT = 0.5;
+const EXPECTED_TIMEOUT_MS = 15000;
 const EMBED_BATCH = 32;
 const REMEMBERED_TEXTS = 2000;
 
@@ -239,6 +252,18 @@ function translationPrompt(question, languages) {
     .map((language) => `"${LANGUAGE_CODES[language]}": "..."`)
     .join(", ");
   return `Write this question in ${names}. Fix spelling mistakes. Reply only with JSON: {${shape}}\n\nQuestion: ${question}`;
+}
+
+// A book can answer a question without any of its words. The model that will
+// answer knows some of those it may use instead.
+function expectedWordsPrompt(question, languages) {
+  const [first, ...others] = languages.slice().sort();
+  const lines = [
+    `${first}: up to 10 single words or names, separated by commas`,
+    ...others.map((language) => `${language}: the same in ${language}`),
+  ];
+  const count = ["one line", "two lines", "three lines"][lines.length - 1];
+  return `Question: ${question}\n\nWhich names and words would a correct answer in a book contain that the question does not? Reply with ${count} and nothing else:\n${lines.join("\n")}`;
 }
 
 // "And of religion?" or "What else does this book say?" say nothing by
@@ -935,12 +960,15 @@ function pickPassages(ranked, limit) {
   const left = ranked.slice();
   const picked = [];
   const perBook = new Map();
+  const first = Math.ceil(limit * FIRST_SHARE);
   while (left.length && picked.length < limit) {
     let best = 0;
     let bestScore = -Infinity;
     left.forEach((candidate, index) => {
       const taken = perBook.get(candidate.fileId) || 0;
-      const score = candidate.score - SAME_BOOK_COST * taken;
+      const expected = picked.length < first ? 0 : candidate.expected || 0;
+      const score =
+        candidate.score + EXPECTED_WEIGHT * expected - SAME_BOOK_COST * taken;
       if (score > bestScore) {
         best = index;
         bestScore = score;
@@ -951,6 +979,30 @@ function pickPassages(ranked, limit) {
     picked.push(candidate);
   }
   return picked;
+}
+
+// The stretch closest to the question with its neighbours, the closer one first,
+// as long as they fit.
+function bestPart(stretches, closeness, chars) {
+  let from = closeness.indexOf(Math.max(...closeness));
+  let to = from;
+  let size = stretches[from].length;
+  for (;;) {
+    const next = [from - 1, to + 1]
+      .filter((i) => stretches[i] && size + stretches[i].length + 1 <= chars)
+      .sort((a, b) => closeness[b] - closeness[a])[0];
+    if (next === undefined) break;
+    size += stretches[next].length + 1;
+    if (next < from) from = next;
+    else to = next;
+  }
+  return [
+    from > 0 ? "…" : "",
+    ...stretches.slice(from, to + 1),
+    to < stretches.length - 1 ? "…" : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 // Some subjects are more than their words: "will to power" is neither "will" nor
@@ -1769,13 +1821,17 @@ function createRetrieval(db) {
       const closeness = languages.map((language, i) => {
         const part = parts[language];
         const question = candidate.inside ? part.insideVector : part.vector;
-        return mine
-          .map(
-            (vector) =>
-              (dot(vector, question) - candidate.levels[i]) / part.spread,
-          )
-          .sort((a, b) => b - a);
+        return mine.map(
+          (vector) =>
+            (dot(vector, question) - candidate.levels[i]) / part.spread,
+        );
       });
+      candidate.extract = bestPart(
+        splitStretches(candidate.passage.text, STRETCH_CHARS),
+        mine.map((_vector, n) => Math.max(...closeness.map((of) => of[n]))),
+        EXTRACT_CHARS,
+      );
+      for (const values of closeness) values.sort((a, b) => b - a);
       const own = closeness[candidate.own];
       const others = closeness.filter((_value, i) => i !== candidate.own);
       candidate.signals.stretch = own[0];
@@ -1786,6 +1842,55 @@ function createRetrieval(db) {
       candidate.score = weigh(candidate.signals, SECOND_WEIGHTS);
     });
     return candidates.sort(byScore);
+  }
+
+  // The words expected in a right answer that the question does not have.
+  async function expectedWords(question, versions, { complete, signal }) {
+    if (typeof complete !== "function") return [];
+    const prompt = expectedWordsPrompt(question, Object.keys(versions));
+    try {
+      const reply = await withTimeout(
+        (stop) =>
+          complete([{ role: "user", content: prompt }], { signal: stop }),
+        EXPECTED_TIMEOUT_MS,
+        signal,
+      );
+      const asked = new Set(Object.values(versions).flatMap(stemWords));
+      const labels = Object.keys(versions).map((name) => `${name}:`);
+      const said = labels.reduce(
+        (text, label) => text.replaceAll(label, " "),
+        withoutThought(reply),
+      );
+      return unique(stemWords(said)).filter((stem) => !asked.has(stem));
+    } catch (error) {
+      signal?.throwIfAborted();
+      console.warn(
+        `[library] the words of an answer could not be told: ${error.message}`,
+      );
+      return [];
+    }
+  }
+
+  // How much of them each passage has, compared with the others.
+  async function compareExpected(config, catalogue, stems, candidates) {
+    const counts = await db.countWords(config, stems);
+    if (!counts || !candidates.length) return;
+    const worth = stems
+      .map((stem) => [stem, rarity(counts.get(stem) || 0, catalogue.passages)])
+      .filter(([, value]) => value > PLAIN_WORD);
+    const sums = candidates.map(({ words }) => {
+      const has = new Set(words);
+      return worth.reduce(
+        (sum, [stem, value]) => sum + (has.has(stem) ? value : 0),
+        0,
+      );
+    });
+    const mean = average(sums);
+    const spread = Math.sqrt(average(sums.map((sum) => (sum - mean) ** 2)));
+    if (!spread) return;
+    candidates.forEach((candidate, i) => {
+      candidate.expected = (sums[i] - mean) / spread;
+    });
   }
 
   // A reranker reads the question and a passage together, which tells better than
@@ -1906,6 +2011,14 @@ function createRetrieval(db) {
       signal?.throwIfAborted();
     };
     lap("question");
+    // Asked for while the search goes on. Its failure is looked at below.
+    // What only makes sense with something else is completed in the versions.
+    const whole =
+      earlier || about
+        ? versions[asked] || Object.values(versions)[0]
+        : question;
+    const expecting = expectedWords(whole, versions, options);
+    expecting.catch(() => {});
     let understood;
     try {
       understood = await understand(config, catalogue, question, versions);
@@ -1994,6 +2107,11 @@ function createRetrieval(db) {
       }
       lap("rerank");
     }
+    const expected = await expecting;
+    if (expected.length) {
+      await compareExpected(config, catalogue, expected, ranked);
+    }
+    lap("expect");
     const given = new Set(pages.map(({ chunkId }) => chunkId));
     const best = pickPassages(
       ranked.filter(({ chunkId }) => !given.has(chunkId)),
@@ -2002,7 +2120,17 @@ function createRetrieval(db) {
     return {
       passages: [
         ...pages,
-        ...best.map(({ passage, score }) => ({ ...passage, score })),
+        ...best.map(({ passage, score, extract }, index) => ({
+          ...passage,
+          score,
+          // The closest passages are given whole, and so are all of them to who
+          // asks about a book as a whole.
+          ...(extract &&
+          index >= Math.ceil(limit * FIRST_SHARE) &&
+          !understood.titles.some(({ about }) => about)
+            ? { extract }
+            : {}),
+        })),
       ],
       candidates: options.explain ? candidates : undefined,
       report: {
@@ -2037,6 +2165,7 @@ function createRetrieval(db) {
 module.exports = {
   LANGUAGE_CODES,
   LONG_MESSAGE,
+  bestPart,
   createRetrieval,
   followUpPrompt,
   parseVersions,

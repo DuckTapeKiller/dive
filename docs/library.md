@@ -113,7 +113,11 @@ these steps:
    vector of a long passage only covers its beginning and its end.
 6. **Reranker.** Optional: see below.
 7. **Selection.** Repeated text is dropped, and a book that already has passages
-   gives way to another one that is almost as good.
+   gives way to another one that is almost as good. A book can also answer a
+   question without any of its words, so the model is asked, while the search
+   runs, which words a right answer would probably have. They help to choose the
+   passages after the first third, never the first ones: there they would push
+   down the one passage that says exactly what was asked.
 8. **Place.** "How does _The Road_ end?" has neither the words nor the meaning of
    its last pages. When a question may name a book, the model is asked, while the
    search runs, whether it is about the end of that book, its beginning or one of
@@ -192,7 +196,16 @@ failure is a failure — `/api/pi` returns **502** rather than answering from th
 model's own knowledge. An ungrounded answer that looks grounded is worse than an
 error.
 
-Retrieved passages are shown as source pills on the answer and survive a reload.
+The first third of the passages is given to the model whole, the others with the
+part that is closest to the question and what stands around it. Small models lose
+the answer in a long text. The model is not told the names of the chapters,
+which it takes for books, and does not see the numbers of footnotes. The
+Passages panel shows every passage whole.
+
+Retrieved passages are shown as numbered source pills on the answer and survive a
+reload. Wherever the answer names one of them, its number follows; a click on the
+number goes to the source. The number is found from the name and is not written
+by the model, so it always belongs to the work that the sentence names.
 
 The answer is in the language of the question. A name or a title in another
 language does not decide it: "resúmeme _The Road_" is answered in Spanish.

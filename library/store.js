@@ -5774,7 +5774,9 @@ async function retrieveFromLibrary(query, options = {}) {
 }
 
 async function searchLibrary(query, options = {}) {
-  return (await searchAndReport(query, options)).passages;
+  const { passages } = await searchAndReport(query, options);
+  // Whoever searches gets whole passages.
+  return passages.map(({ extract: _extract, ...passage }) => passage);
 }
 
 async function searchAndReport(query, options) {
@@ -6022,6 +6024,16 @@ async function searchWithoutVectors(query, options = {}) {
   return diversifyResults(finalScored, limit, sourceHints, plan, config);
 }
 
+// The numbers of footnotes say nothing without the notes, and small models copy
+// them into the answer.
+function withoutNoteNumbers(text) {
+  return String(text || "")
+    .replace(/<<\s*(?=\[\d{1,4}\])/g, "")
+    .replace(/\s?\[\d{1,3}\*?\]/g, "")
+    .replace(/\s?<<(?=\s|$)/g, "");
+}
+
+// `given` is what the model reads of a passage, `text` what the reader sees.
 function trimToContextWithStats(results, maxContextChars) {
   const trimmed = [];
   let used = 0;
@@ -6029,7 +6041,7 @@ function trimToContextWithStats(results, maxContextChars) {
     const remaining = maxContextChars - used;
     if (remaining <= 0) break;
 
-    let text = result.text;
+    let text = result.extract || result.text;
     if (text.length > remaining) {
       if (remaining < 150) break;
       const cutIdx = text.lastIndexOf(" ", remaining - 4);
@@ -6038,7 +6050,12 @@ function trimToContextWithStats(results, maxContextChars) {
     }
 
     used += text.length;
-    trimmed.push({ ...result, text });
+    trimmed.push({
+      ...result,
+      text: result.extract ? result.text : text,
+      // Only books have them: "[1]" in the reader's own notes may be code.
+      given: result.sourceType === "book" ? withoutNoteNumbers(text) : text,
+    });
   }
   return {
     trimmed,
@@ -6092,8 +6109,13 @@ function buildLibraryContextPayload(results, options = {}) {
   // them.
   const written = (result) => {
     const sourceLine = `${result.title}${result.author ? ` by ${result.author}` : ""}`;
-    const headingLine = result.heading ? `\nHeading: ${result.heading}` : "";
-    return `Work: ${sourceLine}${headingLine}\nText:\n${result.text}`;
+    // Small models take the name of a chapter for a book. It is given only when
+    // the question is about a place in a book.
+    const headingLine =
+      result.heading && PLACES[result.place]
+        ? `\nChapter of this work: ${result.heading}`
+        : "";
+    return `Work: ${sourceLine}${headingLine}\nText:\n${result.given}`;
   };
   const fromPlace = trimmed.filter(({ place }) => PLACES[place]);
   const said = PLACES[fromPlace[0]?.place];
@@ -6108,7 +6130,7 @@ function buildLibraryContextPayload(results, options = {}) {
   const modeInstruction = strict
     ? "Strict database-only mode is enabled for this question. Answer only from the local library passages below. If the passages do not contain enough evidence, say that the local database did not provide enough evidence. Do not use general knowledge, tools, web results, or assumptions."
     : "Database Context is enabled, so the local library has priority for this question. Local library passages have already been retrieved. Answer from these passages when they contain relevant evidence. Do not call external tools or skills for this turn unless the user explicitly asked for a specific tool. If the passages do not contain the answer, say that the local library did not provide enough evidence.";
-  const context = `${modeInstruction} Respond as a careful academic researcher writing for scholars, professors, and advanced readers. Answer naturally and substantively: explain the evidence, distinguish main accounts from variants or notes, identify uncertainty, and teach the user what the passages imply. Do not give a skinny one-line extraction when the passages contain richer context. If the passages contain multiple relevant origins, causes, agents, parentages, locations, source traditions, or variant accounts, explain each distinction clearly. Every factual claim drawn from these passages must name its source inside the body of the answer, using prose attribution such as "According to Apolodoro's Biblioteca..." or "In Colin Wilson's The Outsider...". Do not write vague source-free claims like "there are accounts that say..." when a passage identifies the work or author. This attribution requirement is about naming the author/work/source in the sentence, not about hyperlinks. Keep the response concise but intellectually useful; avoid padding. Do not print passage numbers, bracket citations, local file paths, a "Source:" line, or a "Retrieved passages" section in your final answer. The app displays source files separately below the response.\n\n${passages}`;
+  const context = `${modeInstruction} Respond as a careful academic researcher writing for scholars, professors, and advanced readers. Answer naturally and substantively: explain the evidence, distinguish main accounts from variants or notes, identify uncertainty, and teach the user what the passages imply. Do not give a skinny one-line extraction when the passages contain richer context. If the passages contain multiple relevant origins, causes, agents, parentages, locations, source traditions, or variant accounts, explain each distinction clearly. Every factual claim drawn from these passages must name its source inside the body of the answer, using prose attribution such as "According to Apolodoro's Biblioteca..." or "In Colin Wilson's The Outsider...". Do not write vague source-free claims like "there are accounts that say..." when a passage identifies the work or author. Name the work and the author exactly as they stand after "Work:" above the passage that says it, and never credit one work with what another says. This attribution requirement is about naming the author/work/source in the sentence, not about hyperlinks. Keep the response concise but intellectually useful; avoid padding. Do not print passage numbers, bracket citations, local file paths, a "Source:" line, or a "Retrieved passages" section in your final answer. The app displays source files separately below the response.\n\n${passages}`;
   return {
     context,
     contextResults: trimmed,
