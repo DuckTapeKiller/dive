@@ -175,6 +175,20 @@ Cloud settings are returned redacted — keys are never sent back to the client.
 | GET      | `/api/media/downloads`                    | Downloaded media                                                             |
 | GET      | `/api/media/preview-image?url=`           | A gallery picture whose site shows it to no other page; Dive's own page only |
 
+## Read Aloud
+
+| Method | Path                                        | Purpose                                                 |
+| ------ | ------------------------------------------- | ------------------------------------------------------- |
+| GET    | `/api/read-aloud/status`                    | Installation state, voices and settings                 |
+| POST   | `/api/read-aloud/setup`                     | Install the voice                                       |
+| POST   | `/api/read-aloud/settings`                  | Voice per language, extra voice folders, model folder   |
+| GET    | `/api/read-aloud/readings`                  | Everything read so far                                  |
+| POST   | `/api/read-aloud/readings`                  | Open `{ input }` (a link or a text) or an uploaded file |
+| GET    | `/api/read-aloud/readings/:id`              | One reading, cut into passages                          |
+| POST   | `/api/read-aloud/readings/:id`              | Save the place, or change the voice                     |
+| DELETE | `/api/read-aloud/readings/:id`              | Delete a reading and its sound                          |
+| GET    | `/api/read-aloud/readings/:id/sound/:index` | The sound of one passage, sent while it is being spoken |
+
 ## LanguageTool
 
 | Method   | Path                               | Purpose                                      |

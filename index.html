@@ -137,6 +137,33 @@
           </svg>
         </button>
       </div>
+      <!-- Not a chat mode: a section of its own (assets/js/10-read-aloud.js).
+           Shown only where the voice can run. -->
+      <button
+        id="btnReadAloud"
+        title="Read Aloud"
+        aria-label="Read Aloud"
+        aria-pressed="false"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M2 10v3" />
+          <path d="M6 6v11" />
+          <path d="M10 3v18" />
+          <path d="M14 8v7" />
+          <path d="M18 5v13" />
+          <path d="M22 10v3" />
+        </svg>
+      </button>
       <select id="topbarPromptSelect" title="Active System Prompt"></select>
       <span
         id="modeStatus"
@@ -429,6 +456,50 @@
             />
           </div>
         </div>
+        <div id="sideReadings">
+          <div class="side-db-row" style="margin-bottom: 8px">
+            <div class="side-db-name">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M11 5 6 9H2v6h4l5 4z" />
+                <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                <path d="M19 5a10 10 0 0 1 0 14" />
+              </svg>
+              READINGS
+            </div>
+            <button
+              id="sideReadingsNew"
+              class="side-icon-btn"
+              title="Read something new"
+              aria-label="Read something new"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M5 12h14" />
+                <path d="M12 5v14" />
+              </svg>
+            </button>
+          </div>
+          <div id="sideReadingsList"></div>
+        </div>
         <div id="sideRecent">
           <div class="side-db-row" style="margin-bottom: 8px">
             <div>
@@ -657,6 +728,148 @@
         <div id="historyList"></div>
       </div>
       <div id="historyResizer" style="display: none"></div>
+      <section id="readAloud" aria-label="Read Aloud">
+        <div id="raHome">
+          <div class="ra-column">
+            <h2>Read Aloud</h2>
+            <p id="raNotice" role="status" hidden></p>
+            <div id="raSetup" hidden>
+              <p id="raSetupText"></p>
+              <button id="raSetupBtn" type="button" class="ra-button">
+                INSTALL
+              </button>
+            </div>
+            <div id="raCompose">
+              <textarea
+                id="raInput"
+                rows="7"
+                placeholder="Paste a link or some text, or drop a document here"
+                aria-label="Link or text to read"
+              ></textarea>
+              <div class="ra-row">
+                <button id="raChoose" type="button" class="ra-button plain">
+                  CHOOSE A DOCUMENT
+                </button>
+                <button id="raStart" type="button" class="ra-button">
+                  READ ALOUD
+                </button>
+              </div>
+            </div>
+            <p class="ra-hint">
+              Web articles, Word, PDF, EPUB, Markdown, text, RTF and
+              OpenDocument files.
+            </p>
+            <input
+              id="raFile"
+              type="file"
+              accept=".docx,.doc,.rtf,.odt,.pdf,.epub,.md,.markdown,.txt,.html,.htm"
+              hidden
+            />
+            <div id="raRecent">
+              <h3>Readings</h3>
+              <div id="raReadings"></div>
+            </div>
+          </div>
+        </div>
+        <div id="raReader" hidden>
+          <div id="raPage">
+            <article class="ra-column">
+              <header id="raHeader">
+                <button id="raNew" type="button" class="ra-button plain">
+                  ← NEW
+                </button>
+                <h2 id="raTitle"></h2>
+                <a id="raSource" target="_blank" rel="noopener noreferrer"></a>
+              </header>
+              <div id="raText"></div>
+            </article>
+          </div>
+          <div id="raBar">
+            <div class="ra-times">
+              <span id="raElapsed">0:00</span>
+              <input
+                id="raSeek"
+                type="range"
+                min="0"
+                max="1000"
+                value="0"
+                aria-label="Place in the reading"
+              />
+              <span id="raLeft">-0:00</span>
+            </div>
+            <div class="ra-controls">
+              <div class="ra-side">
+                <select id="raVoice" aria-label="Voice"></select>
+              </div>
+              <div class="ra-main">
+                <button
+                  id="raBack"
+                  type="button"
+                  title="Previous passage (←)"
+                  aria-label="Previous passage"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="m19 20-10-8 10-8z" />
+                    <path d="M5 19V5" />
+                  </svg>
+                </button>
+                <button id="raPlay" type="button" aria-label="Play">
+                  <svg
+                    viewBox="0 0 24 24"
+                    class="ra-icon-play"
+                    aria-hidden="true"
+                  >
+                    <path d="m7 4 13 8-13 8z" fill="currentColor" />
+                  </svg>
+                  <svg
+                    viewBox="0 0 24 24"
+                    class="ra-icon-pause"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor" />
+                  </svg>
+                </button>
+                <button
+                  id="raForward"
+                  type="button"
+                  title="Next passage (→)"
+                  aria-label="Next passage"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="m5 4 10 8-10 8z" />
+                    <path d="M19 5v14" />
+                  </svg>
+                </button>
+              </div>
+              <div class="ra-side end">
+                <select id="raContents" aria-label="Contents"></select>
+                <select id="raSpeed" aria-label="Speed"></select>
+              </div>
+            </div>
+            <p id="raStatus" role="status"></p>
+          </div>
+        </div>
+      </section>
       <div id="chatWrap">
         <div id="chat"></div>
         <div id="bottom">
@@ -4160,5 +4373,6 @@
     <script src="/assets/js/06-pi.js"></script>
     <script src="/assets/js/07-chat.js"></script>
     <script src="/assets/js/09-languagetool.js"></script>
+    <script src="/assets/js/10-read-aloud.js"></script>
   </body>
 </html>

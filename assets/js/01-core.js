@@ -734,6 +734,7 @@ const INPUT_SKILL_NAMES = Object.freeze([
   "deep_etymology",
   "duckduckgo",
   "web_scraper",
+  "read_aloud",
   "calculator",
   "time_and_date",
   "fact_check",
@@ -768,6 +769,7 @@ const DEFAULT_BUILTIN_SKILLS_CONFIG = Object.freeze({
   run_python: true,
   macos_control: false,
   task_plan: true,
+  read_aloud: true,
   inputSkills: Object.freeze({}),
 });
 const SKILL_MODE_IDS = DIVE_SKILL_MODE_IDS;
@@ -865,6 +867,10 @@ const ALL_BUILTIN_SKILLS_INFO = {
   duckduckgo: {
     desc: "Quick single web search (title, snippet, URL list). For thorough answers use deep_research instead.",
     example: '{"query": "Latest AI news"}',
+  },
+  read_aloud: {
+    desc: "Reads a web article, a document or a text aloud in the Read Aloud section.",
+    example: '{"source": "https://example.com/article"}',
   },
   calculator: {
     desc: "Evaluates mathematical expressions.",

@@ -440,6 +440,30 @@ When asked about these relationships, ALWAYS query both words and explain the di
   {
     type: "function",
     function: {
+      name: "read_aloud",
+      description:
+        "Reads something aloud to the user with a natural voice, in Dive's Read Aloud section. Use it whenever the user asks to hear, listen to or have read out a web article, a document or a text, and to pause, resume or stop the reading. It opens the link or file itself: never fetch or read it first. Do not use it to show or summarise a text.",
+      parameters: {
+        type: "object",
+        properties: {
+          source: {
+            type: "string",
+            description:
+              "What to read: a web address, the path of a document on this computer (.docx, .doc, .pdf, .epub, .md, .txt, .rtf, .odt, .html), or the text itself",
+          },
+          action: {
+            type: "string",
+            enum: ["read", "pause", "resume", "stop"],
+            description: "read (the default) needs source; the others do not",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "calculator",
       description:
         "Evaluates a mathematical expression: + - * / % ^, parentheses, pi, e, and functions such as sqrt, ln, log, sin, min, max, pow (angles in radians).",
@@ -1081,6 +1105,10 @@ async function executeSkill(toolCall, context = {}) {
       return await executeFactCheck(args, context);
     case "web_scraper":
       return await executeWebScraper(args);
+    case "read_aloud":
+      return context.readAloud
+        ? await context.readAloud(args)
+        : "Error: reading aloud is not available here.";
     case "calculator":
       return await executeCalculator(args);
     case "local_notes":

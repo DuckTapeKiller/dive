@@ -51,6 +51,8 @@ const COMMANDS = {
     skillName: "web_scraper",
     label: "web scraper",
   },
+  read: { type: "skill", skillName: "read_aloud", label: "read aloud" },
+  read_aloud: { type: "skill", skillName: "read_aloud", label: "read aloud" },
   calc: { type: "skill", skillName: "calculator", label: "calculator" },
   calculator: { type: "skill", skillName: "calculator", label: "calculator" },
   time: { type: "skill", skillName: "time_and_date", label: "time/date" },
@@ -95,6 +97,7 @@ const INPUT_SKILL_NAMES = new Set([
   "deep_etymology",
   "duckduckgo",
   "web_scraper",
+  "read_aloud",
   "calculator",
   "time_and_date",
   "fact_check",
@@ -237,6 +240,13 @@ function buildForcedSkillToolCall(command, pluginSkills = null) {
     case "fetch_paper":
       args = { url_or_doi: requiredInput(input, command.name) };
       break;
+    case "read_aloud": {
+      const source = requiredInput(input, command.name);
+      args = /^(pause|resume|stop)$/i.test(source)
+        ? { action: source.toLowerCase() }
+        : { source };
+      break;
+    }
     case "calculator":
       args = { expression: requiredInput(input, command.name) };
       break;

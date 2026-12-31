@@ -57,6 +57,9 @@ const { DIVE_SKILL_MODE_IDS } = require("../assets/js/00-modes.js");
 const { extractWebSources } = require("./web-sources.js");
 const { fetchBinaryGuarded } = require("../skills/research.js");
 
+// The voice needs Apple silicon (see server/read-aloud-voice.js).
+const READS_ALOUD = process.platform === "darwin" && process.arch === "arm64";
+
 const PREVIEW_IMAGE_MAX_BYTES = 25 * 1024 * 1024;
 
 // A picture's type by its first bytes, or "" when it is not one. What a site
@@ -77,6 +80,11 @@ function imageTypeOf(bytes) {
 const ACTION_TOOL_RULE =
   "When the user asks for something a tool does (downloading or saving an image, video or file, converting media, running code, sending a notification), call that tool with what the user gave you; do not answer with links or instructions instead. When the user names a tool or tells you to use one, call it even if you doubt it fits: the tool decides what it can handle, and if it fails, report its error. Never refuse to try a tool the user asked for.";
 
+// A small model that had read one thing aloud answered the next request with
+// "The document is now being read aloud" and called nothing.
+const READ_ALOUD_RULE =
+  'When the user asks to hear something or to have it read aloud, in any language ("read this to me", "read it out", "léeme esto", "en voz alta"), you MUST call read_aloud once for that request, with the link, the file path or the text. Nothing is read unless you call it for this request: an earlier answer that says something is being read does not count, and never say so without calling it. The same goes for pausing, resuming and stopping: call it with that action, or nothing happens.';
+
 // The rules enabled plugin tools give for when they MUST be called (see
 // getPluginToolRules in plugins.js), as one block for the system prompt, or ""
 // when no enabled tool has one.
@@ -85,6 +93,9 @@ function pluginRoutingRulesText(modeContext) {
   const rules = getPluginToolRules(modeContext?.pluginSkills).filter(
     (entry) => skillsConfig[entry.name] !== false,
   );
+  if (skillsConfig.read_aloud !== false && READS_ALOUD) {
+    rules.push({ name: "read_aloud", rule: READ_ALOUD_RULE });
+  }
   if (!rules.length) return "";
   return [
     "MANDATORY TOOL ROUTING — these rules come before every other instruction:",
@@ -120,6 +131,7 @@ function withLeadingSystemText(messages, text) {
 const REPEATABLE_SKILLS = new Set([
   "task_plan",
   "control_reading_aloud",
+  "read_aloud",
   "time_and_date",
 ]);
 
@@ -130,6 +142,8 @@ module.exports = function createChatDomain(deps) {
     CLOUD_DEFAULT_MODELS,
     CLOUD_PROVIDER_SET,
     appendSecurityEvent,
+    readAloud = null,
+    readAloudCommand = () => null,
     clampNumber,
     emitSlashCommand,
     getCommandMessage,
@@ -277,6 +291,7 @@ module.exports = function createChatDomain(deps) {
       // belongs in security-events.jsonl for the same reason a permission
       // prompt does, and it cannot write there without this.
       appendSecurityEvent,
+      readAloud,
       // How a skill hands the model something to LOOK at. Bounded, because an
       // agent left to screenshot in a loop would otherwise fill the context
       // with images.
@@ -529,7 +544,7 @@ module.exports = function createChatDomain(deps) {
       }
       const slashCommand = skillTurn.command
         ? null
-        : parseSlashCommand(originalMessage, modeContext.pluginCommands);
+        : commandIn(originalMessage, modeContext);
       const message = skillTurn.command
         ? skillTurn.command.message
         : getCommandMessage(slashCommand, originalMessage);
@@ -1199,6 +1214,17 @@ module.exports = function createChatDomain(deps) {
     } catch (_e) {
       return null;
     }
+  }
+
+  // "Stop" while something is being read aloud acts at once: small models say
+  // they have stopped it and call nothing.
+  function commandIn(message, modeContext) {
+    return (
+      parseSlashCommand(message, modeContext.pluginCommands) ||
+      (modeContext.skillsConfig?.read_aloud !== false &&
+        readAloudCommand(message)) ||
+      null
+    );
   }
 
   function appendForcedSkillResult(messages, command, result) {
@@ -2012,6 +2038,7 @@ module.exports = function createChatDomain(deps) {
     git_tools: '{"action": "status", "repo": "~/dive/workspace/my-project"}',
     run_python: '{"code": "import json\\nprint(json.dumps({\\"ok\\": True}))"}',
     macos_control: '{"action": "notify", "message": "Build finished"}',
+    read_aloud: '{"source": "https://example.com/article"}',
     task_plan:
       '{"action": "create", "steps": ["Search for sources", "Read the top papers", "Write summary to workspace"]}',
   };
@@ -2600,7 +2627,7 @@ module.exports = function createChatDomain(deps) {
         }
         const slashCommand = skillTurn.command
           ? null
-          : parseSlashCommand(originalMessage, modeContext.pluginCommands);
+          : commandIn(originalMessage, modeContext);
         const message = skillTurn.command
           ? skillTurn.command.message
           : getCommandMessage(slashCommand, originalMessage);
@@ -3129,7 +3156,7 @@ module.exports = function createChatDomain(deps) {
         }
         const slashCommand = skillTurn.command
           ? null
-          : parseSlashCommand(originalMessage, modeContext.pluginCommands);
+          : commandIn(originalMessage, modeContext);
         const message = skillTurn.command
           ? skillTurn.command.message
           : getCommandMessage(slashCommand, originalMessage);

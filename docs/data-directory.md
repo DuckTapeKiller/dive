@@ -33,6 +33,7 @@ const {
 ├── system-prompts/           saved system prompts
 ├── workspace/                tool working directory
 ├── llamacpp-models/          downloaded local models
+├── read-aloud/               voice engine, voices, readings and their sound
 ├── ollama/                   Ollama-specific state
 ├── lessons/                  per-mode remembered lessons
 │

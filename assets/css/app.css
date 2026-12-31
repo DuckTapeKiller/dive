@@ -4028,3 +4028,459 @@ a:hover {
   color: var(--accent);
   opacity: 1;
 }
+
+/* READ ALOUD: a section in place of the chat (assets/js/10-read-aloud.js). */
+#btnReadAloud {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 30px;
+  padding: 0;
+  flex-shrink: 0;
+  background: transparent;
+  color: var(--text-inverse);
+  cursor: pointer;
+}
+[data-read-aloud="on"] #btnReadAloud {
+  display: inline-flex;
+}
+#btnReadAloud svg {
+  width: 16px;
+  height: 16px;
+}
+#btnReadAloud:hover {
+  background: var(--flat-fill);
+}
+#btnReadAloud[aria-pressed="true"] {
+  background: var(--text-inverse);
+  color: var(--bg-inverse);
+}
+/* Still reading while the chat is open. */
+#btnReadAloud.sounding[aria-pressed="false"] {
+  color: var(--accent);
+}
+#readAloud,
+#sideReadings {
+  display: none;
+}
+:root:not([data-read-aloud="on"]) .read-aloud-btn {
+  display: none;
+}
+[data-section="read-aloud"] #readAloud {
+  display: flex;
+}
+[data-section="read-aloud"] #sideReadings {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+}
+[data-section="read-aloud"] #chatWrap,
+[data-section="read-aloud"] #sideRecent,
+[data-section="read-aloud"] #sidePanel > .side-sect,
+[data-section="read-aloud"] #topbar .custom-select-wrapper,
+[data-section="read-aloud"] #railRefreshBtn,
+[data-section="read-aloud"] #railDbBtn,
+[data-section="read-aloud"] #railHistoryBtn,
+[data-section="read-aloud"] #modeStatus,
+[data-section="read-aloud"] #tokenCounter,
+[data-section="read-aloud"] #clearBtn {
+  display: none !important;
+}
+[data-section="read-aloud"] #themeBtn {
+  margin-left: auto;
+}
+[data-section="read-aloud"] .toggle button.active {
+  background: transparent;
+  color: var(--text-inverse);
+}
+#readAloud {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-secondary);
+}
+#readAloud [hidden] {
+  display: none !important;
+}
+.ra-column {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+#raHome {
+  flex: 1;
+  overflow-y: auto;
+  padding: 7vh 0 40px;
+}
+#raHome h2,
+#raTitle {
+  margin: 0 0 18px;
+  font-size: calc(26px * var(--font-scale, 1));
+  line-height: 1.25;
+  text-wrap: balance;
+}
+#raCompose {
+  padding: 12px;
+  background: var(--bg-primary);
+}
+#raInput {
+  display: block;
+  width: 100%;
+  min-height: 150px;
+  padding: 6px 4px;
+  background: transparent;
+  color: var(--text-normal);
+  font-size: calc(15px * var(--font-scale, 1));
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+#raInput::placeholder {
+  color: var(--text-normal);
+  opacity: 0.6;
+}
+.ra-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ra-button {
+  padding: 10px 16px;
+  background: var(--text-normal);
+  color: var(--bg-primary);
+  font-size: calc(12px * var(--font-scale, 1));
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+.ra-button.plain {
+  background: var(--flat-fill);
+  color: var(--text-normal);
+}
+.ra-button:hover {
+  opacity: 0.85;
+}
+.ra-button.plain:hover {
+  background: var(--flat-fill-strong);
+  opacity: 1;
+}
+.ra-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#readAloud button:focus-visible,
+#btnReadAloud:focus-visible,
+#raSeek:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ra-hint {
+  margin: 10px 0 0;
+  font-size: calc(12px * var(--font-scale, 1));
+  opacity: 0.75;
+}
+#raNotice,
+#raSetup {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  background: var(--flat-fill);
+  font-size: calc(13px * var(--font-scale, 1));
+  line-height: 1.5;
+}
+#raNotice.error {
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+#raSetup p {
+  margin: 0 0 10px;
+}
+/* The side panel lists the readings; the page does when it is folded away. */
+#raRecent {
+  display: none;
+  margin-top: 36px;
+}
+#sidePanel[style*="none"] ~ #readAloud #raRecent {
+  display: block;
+}
+#raRecent h3 {
+  margin: 0 0 10px;
+  font-size: calc(13px * var(--font-scale, 1));
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.ra-item {
+  display: flex;
+  align-items: stretch;
+  margin-bottom: 4px;
+}
+.ra-item.active {
+  background: var(--bg-primary);
+}
+.ra-item:hover {
+  background: var(--flat-fill);
+}
+.ra-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 8px;
+  background: transparent;
+  color: var(--text-normal);
+  text-align: left;
+  cursor: pointer;
+}
+.ra-item-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(12px * var(--font-scale, 1));
+}
+.ra-item-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(10px * var(--font-scale, 1));
+  opacity: 0.75;
+}
+.ra-item-delete {
+  width: 30px;
+  flex-shrink: 0;
+  background: transparent;
+  color: var(--text-normal);
+  font-size: 16px;
+  opacity: 0;
+  cursor: pointer;
+}
+.ra-item:hover .ra-item-delete,
+.ra-item-delete:focus-visible {
+  opacity: 0.8;
+}
+@media (hover: none) {
+  .ra-item-delete {
+    opacity: 0.8;
+  }
+}
+#raReader {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#raPage {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 0 30vh;
+}
+#raHeader {
+  margin-bottom: 28px;
+}
+#raTitle {
+  margin: 22px 0 8px;
+}
+#raSource {
+  color: inherit;
+  font-size: calc(12px * var(--font-scale, 1));
+  opacity: 0.75;
+}
+#raText {
+  font-size: calc(18px * var(--font-scale, 1));
+  line-height: 1.7;
+}
+#raText p {
+  margin: 0 0 1.1em;
+}
+#raText h3 {
+  margin: 1.8em 0 0.7em;
+  font-size: calc(20px * var(--font-scale, 1));
+  line-height: 1.35;
+}
+#raText .ra-same-title {
+  display: none;
+}
+.ra-passage {
+  cursor: pointer;
+}
+.ra-passage:hover {
+  background: var(--flat-fill);
+}
+.ra-passage.now {
+  padding: 0.12em 0;
+  background: color-mix(in srgb, var(--text-normal) 20%, transparent);
+  box-shadow: 0 2px 0 var(--accent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+#raBar {
+  flex-shrink: 0;
+  padding: 12px 24px 10px;
+  background: var(--bg-primary);
+}
+.ra-times,
+.ra-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 860px;
+  margin: 0 auto;
+}
+.ra-times span {
+  min-width: 58px;
+  font-size: calc(11px * var(--font-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+#raLeft {
+  text-align: right;
+}
+#raSeek {
+  --ra-done: 0%;
+  flex: 1;
+  padding: 0;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: linear-gradient(
+      to right,
+      var(--text-normal) var(--ra-done),
+      color-mix(in srgb, var(--text-normal) 30%, transparent) var(--ra-done)
+    )
+    center / 100% 4px no-repeat;
+  cursor: pointer;
+}
+#raSeek::-webkit-slider-runnable-track {
+  height: 20px;
+  background: transparent;
+}
+#raSeek::-moz-range-track {
+  background: transparent;
+}
+#raSeek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 20px;
+  margin-top: 0;
+  background: var(--text-normal);
+}
+#raSeek::-moz-range-thumb {
+  width: 12px;
+  height: 20px;
+  border: none;
+  border-radius: 0;
+  background: var(--text-normal);
+}
+.ra-controls {
+  margin-top: 8px;
+}
+.ra-side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+}
+.ra-side.end {
+  justify-content: flex-end;
+}
+.ra-side .custom-select-wrapper {
+  width: auto;
+  min-width: 78px;
+  max-width: 240px;
+}
+.ra-side .custom-select-trigger {
+  height: 34px;
+  padding: 5px 10px;
+  background: var(--flat-fill);
+  text-transform: none;
+}
+/* The bar is at the bottom of the window, so its menus open upwards. */
+.ra-side .custom-select-options {
+  top: auto;
+  bottom: 100%;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(320px, 80vw);
+  margin: 0 0 4px;
+  box-shadow: 0 0 0 1px var(--flat-fill-strong);
+}
+.ra-side.end .custom-select-options {
+  left: auto;
+}
+.ra-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ra-main button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  color: var(--text-normal);
+  cursor: pointer;
+}
+.ra-main button:hover {
+  background: var(--flat-fill);
+}
+.ra-main svg {
+  width: 20px;
+  height: 20px;
+}
+#raPlay {
+  width: 56px;
+  height: 56px;
+  background: var(--text-normal);
+  color: var(--bg-primary);
+}
+#raPlay svg {
+  width: 24px;
+  height: 24px;
+}
+#raPlay .ra-icon-pause,
+#raPlay.playing .ra-icon-play {
+  display: none;
+}
+#raPlay.playing .ra-icon-pause {
+  display: block;
+}
+#raPlay.waiting svg {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+#raStatus {
+  min-height: 1.4em;
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: calc(11px * var(--font-scale, 1));
+  opacity: 0.85;
+}
+@media (max-width: 700px) {
+  .ra-column {
+    padding: 0 16px;
+  }
+  #raBar {
+    padding: 10px 12px 8px;
+  }
+  .ra-controls {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .ra-main {
+    order: -1;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #raPlay.waiting svg {
+    animation: none;
+  }
+}

@@ -78,7 +78,7 @@ the server survives independently of the window.
 
 `chat.js` (Ollama, LM Studio, llama.cpp, Cloud streaming), `pi.js` (the Pi
 bridge and its SSE channel), `library.js`, `llamacpp.js`,
-`llamacpp-preset.js`, `skills.js`, `settings.js`, `web-sources.js`, and others.
+`read-aloud.js`, `llamacpp-preset.js`, `skills.js`, `settings.js`, `web-sources.js`, and others.
 Each exports a factory that takes its dependencies, which is what makes them
 testable without a live server.
 
@@ -89,7 +89,10 @@ testable without a live server.
 
 ### Server helpers (`server/`)
 
-`cloud.js` (provider settings, request building, streaming) and `trace.js`.
+`cloud.js` (provider settings, request building, streaming), `trace.js`, and Read
+Aloud's three parts: `read-aloud-text.js` turns a link, a file or a text into
+passages, `read-aloud-voice.js` installs and runs the voice, and
+`read_aloud_worker.py` is the Python process that speaks.
 
 ### Frontend (`assets/js/`)
 
@@ -105,6 +108,7 @@ Loaded in numeric order by `index.html` into **one global scope**:
 | `05-history.js`      | 4,718 | Message rendering, history, thinking panel, settings |
 | `06-pi.js`           | 620   | Pi event channel client                              |
 | `07-chat.js`         | 3,140 | Composer, sending, queueing, abort                   |
+| `10-read-aloud.js`   | 855   | The Read Aloud section and its player                |
 
 There is no bundler and no `import`. Every top-level `function` is global;
 top-level `const` and `let` are _not_ attached to `window`, which matters when

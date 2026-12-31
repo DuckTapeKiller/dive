@@ -263,6 +263,16 @@ function createFetchStub() {
         },
       });
     }
+    if (path === "/api/read-aloud/status") {
+      return jsonResponse({
+        status: { supported: true, ready: true, setup: {} },
+        settings: { voices: {}, speed: 1 },
+        voices: [{ id: "George", language: "english" }],
+      });
+    }
+    if (path === "/api/read-aloud/readings") {
+      return jsonResponse({ readings: [] });
+    }
     if (path === "/api/media/downloads") return jsonResponse({ jobs: [] });
     if (
       path === "/api/security-event" ||
@@ -2387,6 +2397,42 @@ test("a gallery picture that cannot be shown directly is asked of Dive", async (
   assert.strictEqual(
     window.document.querySelector(".gallery-preview-unavailable").textContent,
     "Preview unavailable",
+  );
+  assert.deepStrictEqual(errors, []);
+});
+
+test("Read Aloud is a section beside the chat, not a mode", async () => {
+  const { dom, errors } = createDom();
+  const { document } = dom.window;
+  const root = document.documentElement;
+  await waitFor(() => root.dataset.readAloud === "on");
+  document.getElementById("btnReadAloud").click();
+  assert.equal(root.dataset.section, "read-aloud");
+  await waitFor(() =>
+    /Nothing read yet/.test(document.getElementById("raReadings").textContent),
+  );
+  assert.equal(document.getElementById("raSetup").hidden, true);
+
+  // Pressing the button with nothing to read says what is missing.
+  document.getElementById("raStart").click();
+  assert.match(document.getElementById("raNotice").textContent, /Paste a link/);
+
+  // Without a recording to speak like, it says how to add one.
+  dom.window.eval("ra.info.voices = []; raRenderSetup()");
+  assert.match(
+    document.getElementById("raSetupText").textContent,
+    /models\/voices/,
+  );
+  assert.equal(document.getElementById("raSetup").hidden, false);
+  assert.equal(document.getElementById("raSetupBtn").hidden, true);
+  assert.equal(document.getElementById("raStart").disabled, true);
+
+  // Any mode button leads back to the chat.
+  document.getElementById("btnOllama").click();
+  assert.equal(root.dataset.section, undefined);
+  assert.equal(
+    document.getElementById("btnReadAloud").getAttribute("aria-pressed"),
+    "false",
   );
   assert.deepStrictEqual(errors, []);
 });

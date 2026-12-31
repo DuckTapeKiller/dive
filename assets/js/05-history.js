@@ -784,6 +784,11 @@ fileInput.addEventListener("change", async () => {
     e.preventDefault();
     depth = 0;
     show(false);
+    // In the Read Aloud section a document is dropped to be read, not attached.
+    if (ra.open) {
+      raReadFile(e.dataTransfer.files[0]);
+      return;
+    }
     await ingestFiles(e.dataTransfer.files);
   });
 })();
@@ -1576,6 +1581,13 @@ function addMessage(text, role, options = {}) {
   actions.appendChild(copyBtn);
 
   if (role === "assistant") {
+    const readBtn = document.createElement("button");
+    readBtn.className = "read-aloud-btn";
+    readBtn.textContent = "READ";
+    readBtn.title = "Read this answer aloud";
+    readBtn.onclick = () =>
+      readAloudText(div.dataset.rawText || renderedText || "");
+    actions.appendChild(readBtn);
     const regenBtn = document.createElement("button");
     regenBtn.textContent = "REGEN";
     regenBtn.onclick = () => regenerate(wrap);

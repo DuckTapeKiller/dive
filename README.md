@@ -4,7 +4,7 @@
 
 ## A Local-First Chat & Agent Interface for LM Studio, Ollama, Pi, llama.cpp, and Cloud Models
 
-**Version 5.0.21**
+**Version 5.0.22**
 
 Dive is a local-first desktop app (and web UI) with a flat, brutalist interface for working with local AI backends, terminal-grade agents, and — optionally — your own cloud API keys. The server and app run entirely on your machine; local modes need no internet at all.
 
@@ -36,6 +36,7 @@ https://github.com/user-attachments/assets/ee4bdb68-7e68-4ccd-9783-31355823e891
 - **Side panel** (collapsible to an icon rail): shared model dropdown with refresh, Pi thinking-level control and live state, the per-mode **Database toggle** with a pulsing index-activity light and completion percentage, the last five conversations, and History / Settings / Notes buttons.
 - **Top bar**: mode switcher, system-prompt selector, clear-chat, light/dark toggle.
 - **Chat**: streaming responses; reasoning models get a collapsible **Thinking** box; agent runs show a **step timeline**, **live tool-progress panels** (web searches, subagent fleets update in place, like a terminal), an **Execution Trace**, retrieved **Passages**, and clickable **source pills** for every web source a skill used.
+- **Read Aloud** (the sound-wave button): paste a link or a text, or drop a document, and Dive reads it to you — see [below](#read-aloud).
 - **History keeps everything**: interrupted and failed turns are preserved (with their thinking and traces), checkpointed to disk continuously, and survive clearing the chat or restarting the app. All panels are resizable.
 - **Appearance**: eight palettes in light and dark, all following the same low-contrast surface logic (near-shade backgrounds, one text color — easy on the eyes). Each mode has its own default palette and font, changeable per mode.
 - **Grammar and spelling**: point Dive at your own [LanguageTool](https://languagetool.org/dev) server in Settings → Main and the message box, notes, saved prompts, system prompts and lessons are checked as you type. Click an underlined word for suggestions; each paragraph is checked in its own language, and Markdown, code and links are skipped.
@@ -56,6 +57,7 @@ Native tools, which come with Dive (toggleable in Settings → Tools):
 - **wikipedia** — full-article plaintext (not just a summary) with disambiguation alternatives. `/wiki`.
 - **britannica** — resilient scraping through reader-proxy and Wayback fallbacks. `/britannica`.
 - **wiktionary**, **deep_etymology**, **web search**, **web_scraper**, **calculator**, **time_and_date**, **fact_check**, **local_notes**, and a confirmation-gated **shell_command**.
+- **read_aloud** — reads a link, a document or a text to you in the Read Aloud section, and pauses, resumes or stops it. `/read`.
 - **Custom tools**: define your own shell or JavaScript tools in Settings → Tools.
 - **External tools**: plugins you install yourself, Node.js modules in `~/dive/plugins` that add tools and slash commands. See [PLUGINS.md](PLUGINS.md).
 - **MCP**: connect Model Context Protocol servers (filesystem, memory, SQLite, …) at the bottom of Settings → Tools; their tools are offered to models natively.
@@ -63,6 +65,16 @@ Native tools, which come with Dive (toggleable in Settings → Tools):
 Skills (Settings → Skills):
 
 - **Agent Skills**: skill folders with a `SKILL.md`, the format Claude Code and pi use. Dive loads them from `~/dive/skills`, `~/.agents/skills` and any folder you add in Settings → Skills. The model loads a skill when a request matches it, or you type `/skill:name` followed by your text.
+
+---
+
+## Read Aloud
+
+Paste a link to an article or any text, or drop a document (Word, PDF, EPUB, Markdown, text, RTF, OpenDocument), press **Read Aloud** and it starts in a second or two. The words being read are marked in the text; click any passage to go there, or use the contents menu, the bar, the arrow keys and the space bar. It goes on playing while you use the rest of Dive, remembers where you stopped, and reads at 0.75× to 2×. In a chat, ask for it in your own words ("read this article to me: …"), type `/read` and a link, or press **READ** under an answer.
+
+The voice is [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) and runs on your Mac: nothing you read is sent anywhere. It needs a Mac with Apple silicon, and the section installs it the first time (about 500 MB for the engine and 2.9 GB for the voice, unless it is already in `~/models`). PDFs also need `pdftotext` (`brew install poppler`).
+
+A voice is a short recording: a `.wav` of 5 to 15 seconds and a `.txt` with the same name holding the words spoken in it. Put them in `~/models/voices` or `~/dive/read-aloud/voices`. Dive picks a voice that speaks the language of the text; a voice reading another language does so with an accent.
 
 ---
 

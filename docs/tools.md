@@ -1,6 +1,6 @@
 # Tools
 
-Tools are functions the model can call during a turn. Dive ships 27, defined in
+Tools are functions the model can call during a turn. Dive ships 28, defined in
 [`skills.js`](../skills.js) as `ALL_SKILLS` and implemented across `skills/`.
 File names, identifiers and API paths keep the older name "skill"; the interface
 and these documents call them tools.
@@ -52,11 +52,12 @@ step.
 
 ### Utility
 
-| Tool            | Arguments                                                             | Notes                                     |
-| --------------- | --------------------------------------------------------------------- | ----------------------------------------- |
-| `calculator`    | **expression**                                                        | Arithmetic                                |
-| `time_and_date` | timezone                                                              | Current time; takes no required arguments |
-| `http_request`  | **url**, method, headers, body, timeout_ms, follow_redirects, session | Arbitrary HTTP, SSRF-guarded              |
+| Tool            | Arguments                                                             | Notes                                                                                           |
+| --------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `calculator`    | **expression**                                                        | Arithmetic                                                                                      |
+| `time_and_date` | timezone                                                              | Current time; takes no required arguments                                                       |
+| `http_request`  | **url**, method, headers, body, timeout_ms, follow_redirects, session | Arbitrary HTTP, SSRF-guarded                                                                    |
+| `read_aloud`    | source, action                                                        | Opens a link, document or text in Read Aloud and plays it; `action` pauses, resumes or stops it |
 
 ### Code and system
 

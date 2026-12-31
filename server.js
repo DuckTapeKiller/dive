@@ -1178,6 +1178,7 @@ function defaultSkillsConfig() {
     run_python: true,
     macos_control: false,
     task_plan: true,
+    read_aloud: true,
   };
 }
 
@@ -2190,7 +2191,7 @@ function buildPiPromptWithLibraryContext(message, contextMessage) {
 
 function getCommandMessage(command, fallbackMessage) {
   if (!command) return fallbackMessage;
-  return command.input || fallbackMessage;
+  return command.message || command.input || fallbackMessage;
 }
 
 function getLibraryRequestForCommand(
@@ -2514,6 +2515,8 @@ function isTransientLibraryContextMessage(item) {
 }
 
 const chatDomain = require("./routes/chat")({
+  readAloud: (args) => readAloudDomain.tool(args),
+  readAloudCommand: (message) => readAloudDomain.command(message),
   DB_ON_PROMPT,
   clampOllamaNumber,
   clampOllamaInteger,
@@ -2600,6 +2603,14 @@ const notesDomain = require("./routes/notes")({ DATA_DIR, parseJsonBody });
 const languageToolDomain = require("./routes/languagetool")({
   DATA_DIR,
   parseJsonBody,
+});
+const readAloudDomain = require("./routes/read-aloud")({
+  DATA_DIR,
+  parseJsonBody,
+  readBody,
+  parseMultipart,
+  buildExecutablePath,
+  broadcastAppEvent,
 });
 const settingsDomain = require("./routes/settings")({
   parseJsonBody,
@@ -2917,6 +2928,12 @@ const server = http.createServer(async (req, res) => {
   if (await notesDomain.handleRequest({ req, urlPath, requestUrl, send })) {
     return;
   }
+  if (
+    await readAloudDomain.handleRequest({ req, res, urlPath, requestUrl, send })
+  ) {
+    return;
+  }
+
   if (await languageToolDomain.handleRequest({ req, urlPath, send })) {
     return;
   }
@@ -3114,6 +3131,7 @@ function gracefulShutdown(signal) {
 
   // Clean up all Pi processes. This also ends Pi's own SSE subscribers.
   piDomain.api.shutdownAll();
+  readAloudDomain.shutdown();
 
   // End the global app-event stream too. server.close() waits for every open
   // connection, and an SSE channel never ends on its own — leaving these open

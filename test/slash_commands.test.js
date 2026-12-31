@@ -132,14 +132,14 @@ function pluginSnapshot(name, parameters) {
 }
 
 test("a plugin command fills the only required string before earlier optional ones", () => {
-  const snapshot = pluginSnapshot("read_aloud", {
+  const snapshot = pluginSnapshot("open_note", {
     type: "object",
     properties: { voice: { type: "string" }, path: { type: "string" } },
     required: ["path"],
   });
-  const commands = { read: "read_aloud" };
+  const commands = { open_note: "open_note" };
   const toolCall = buildForcedSkillToolCall(
-    parseSlashCommand("/read ~/notes.md", commands),
+    parseSlashCommand("/open_note ~/notes.md", commands),
     snapshot,
   );
   assert.deepStrictEqual(JSON.parse(toolCall.function.arguments), {
@@ -147,8 +147,11 @@ test("a plugin command fills the only required string before earlier optional on
   });
   assert.throws(
     () =>
-      buildForcedSkillToolCall(parseSlashCommand("/read", commands), snapshot),
-    /\/read requires path\./,
+      buildForcedSkillToolCall(
+        parseSlashCommand("/open_note", commands),
+        snapshot,
+      ),
+    /\/open_note requires path\./,
   );
 });
 
@@ -256,4 +259,18 @@ test("the download commands take a selection or an address", () => {
     urls: ["https://a.com/1"],
   });
   assert.throws(() => args(media, "that reel"), /needs a web address/);
+});
+
+test("/read passes on a link, a path or a text, and stops the reading", () => {
+  const args = (message) =>
+    JSON.parse(
+      buildForcedSkillToolCall(parseSlashCommand(message)).function.arguments,
+    );
+  assert.deepStrictEqual(args("/read https://example.com/a.html"), {
+    source: "https://example.com/a.html",
+  });
+  assert.deepStrictEqual(args("/read_aloud ~/Documents/my note.docx"), {
+    source: "~/Documents/my note.docx",
+  });
+  assert.deepStrictEqual(args("/read stop"), { action: "stop" });
 });

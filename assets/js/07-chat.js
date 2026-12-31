@@ -27,6 +27,10 @@ function subscribeToGlobalAppEvents() {
         handleRemoteConversationSaved(evt);
         return;
       }
+      if (evt.type === "read_aloud") {
+        readAloudFromTool(evt);
+        return;
+      }
       // The models folder changed on disk — refresh the library now
       // instead of waiting for the next poll.
       if (

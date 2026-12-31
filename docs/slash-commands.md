@@ -6,29 +6,30 @@ letting the model decide. Defined in
 
 ## The commands
 
-There are 29 entries, most of which are aliases onto the same tool.
+There are 31 entries, most of which are aliases onto the same tool.
 
-| Command                          | Runs                    | Argument                            |
-| -------------------------------- | ----------------------- | ----------------------------------- |
-| `/db`                            | database-only retrieval | your question                       |
-| `/wiki`, `/wikipedia`            | `wikipedia`             | query                               |
-| `/britannica`                    | `britannica`            | query                               |
-| `/larousse`                      | `larousse`              | query                               |
-| `/scholarpedia`                  | `scholarpedia`          | query                               |
-| `/book`, `/isbn`, `/book_search` | `book_search`           | title or ISBN                       |
-| `/deep_research`                 | `deep_research`         | topic                               |
-| `/academic_search`               | `academic_search`       | query                               |
-| `/fetch_paper`                   | `fetch_paper`           | URL or DOI                          |
-| `/wiktionary`                    | `wiktionary`            | word                                |
-| `/etymology`, `/deep_etymology`  | `deep_etymology`        | word                                |
-| `/duckduckgo`                    | `duckduckgo`            | query                               |
-| `/scrape`, `/web_scraper`        | `web_scraper`           | URL                                 |
-| `/calc`, `/calculator`           | `calculator`            | expression                          |
-| `/time`, `/time_and_date`        | `time_and_date`         | timezone (optional)                 |
-| `/factcheck`, `/fact_check`      | `fact_check`            | claim                               |
-| `/notes`, `/local_notes`         | `local_notes`           | action                              |
-| `/remember`, `/remember_lesson`  | `remember_lesson`       | the lesson                          |
-| `/shell`                         | `shell_command`         | command — **requires confirmation** |
+| Command                          | Runs                    | Argument                                         |
+| -------------------------------- | ----------------------- | ------------------------------------------------ |
+| `/db`                            | database-only retrieval | your question                                    |
+| `/wiki`, `/wikipedia`            | `wikipedia`             | query                                            |
+| `/britannica`                    | `britannica`            | query                                            |
+| `/larousse`                      | `larousse`              | query                                            |
+| `/scholarpedia`                  | `scholarpedia`          | query                                            |
+| `/book`, `/isbn`, `/book_search` | `book_search`           | title or ISBN                                    |
+| `/deep_research`                 | `deep_research`         | topic                                            |
+| `/academic_search`               | `academic_search`       | query                                            |
+| `/fetch_paper`                   | `fetch_paper`           | URL or DOI                                       |
+| `/wiktionary`                    | `wiktionary`            | word                                             |
+| `/etymology`, `/deep_etymology`  | `deep_etymology`        | word                                             |
+| `/duckduckgo`                    | `duckduckgo`            | query                                            |
+| `/scrape`, `/web_scraper`        | `web_scraper`           | URL                                              |
+| `/calc`, `/calculator`           | `calculator`            | expression                                       |
+| `/time`, `/time_and_date`        | `time_and_date`         | timezone (optional)                              |
+| `/factcheck`, `/fact_check`      | `fact_check`            | claim                                            |
+| `/notes`, `/local_notes`         | `local_notes`           | action                                           |
+| `/remember`, `/remember_lesson`  | `remember_lesson`       | the lesson                                       |
+| `/read`, `/read_aloud`           | `read_aloud`            | link, file or text; or `pause`, `resume`, `stop` |
+| `/shell`                         | `shell_command`         | command — **requires confirmation**              |
 
 Every command is of type `skill` except `/db`, which is of type `database`.
 
@@ -50,6 +51,13 @@ the model's own knowledge, which would be ungrounded and indistinguishable from
 a grounded answer. Ambient library context — enabled in settings rather than
 requested by name — is best-effort: the turn continues and reports
 `libraryError`.
+
+## Stopping a reading in words
+
+While Read Aloud is playing, a message that only says to stop or pause ("stop",
+"pausa la lectura") runs `/read stop` or `/read pause` without waiting for the
+model to decide; "keep reading" or "sigue leyendo" does the same for a paused
+one. Any other message goes to the model as usual.
 
 ## How a command becomes a call
 
